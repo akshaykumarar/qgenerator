@@ -26,19 +26,21 @@ from src.tools.gemini_client import GeminiProcurementClient
 
 
 def test_settings_multi_provider_dynamic():
-    """Verify settings default to OpenAI gpt-6.2-sol and support dynamic config across all providers."""
+    """Verify settings default to OpenAI gpt-6.2-sol with zero API key fields or .env loading."""
     from src.config.settings import AppSettings
 
-    clean_defaults = AppSettings(_env_file=None)
-    assert clean_defaults.llm_provider == "openai"
-    assert clean_defaults.ai_model == "gpt-6.2-sol"
-    assert clean_defaults.get_models_for_provider("openai")[0] == "gpt-6.2-sol"
+    settings = AppSettings()
+    assert settings.llm_provider == "openai"
+    assert settings.ai_model == "gpt-6.2-sol"
+    assert settings.get_models_for_provider("openai")[0] == "gpt-6.2-sol"
+    assert not hasattr(settings, "openai_api_key")
+    assert not hasattr(settings, "gemini_api_key")
+    assert not hasattr(settings, "openrouter_api_key")
 
-    settings = get_settings()
-    assert len(settings.get_models_for_provider("gemini")) > 0
-    assert len(settings.get_models_for_provider("openai")) > 0
-    assert len(settings.get_models_for_provider("openrouter")) > 0
-    assert len(settings.get_models_for_provider("ollama")) > 0
+    assert len(get_settings().get_models_for_provider("gemini")) > 0
+    assert len(get_settings().get_models_for_provider("openai")) > 0
+    assert len(get_settings().get_models_for_provider("openrouter")) > 0
+    assert len(get_settings().get_models_for_provider("ollama")) > 0
     assert settings.usd_inr_rate == 84.0
 
 
@@ -64,17 +66,18 @@ def test_sku_catalog_order_volumes_and_uoms():
 
 
 def test_ephemeral_api_key_never_falls_back_to_env(monkeypatch):
-    """Verify passing an empty api_key disables env/.env fallback for strict ephemeral security."""
+    """Verify LLM clients ignore env vars completely and only accept explicitly supplied keys."""
     monkeypatch.setenv("GEMINI_API_KEY", "sk-should-not-be-used")
     monkeypatch.setenv("OPENAI_API_KEY", "sk-should-not-be-used")
     monkeypatch.setenv("OPENROUTER_API_KEY", "sk-should-not-be-used")
 
-    for provider in ["gemini", "openai", "openrouter"]:
-        client = UnifiedProcurementLLM(provider=provider, model="test-model", api_key="", allow_env_fallback=False)
-        assert client.is_available is False
+    for provider in ["openai", "gemini", "openrouter"]:
+        assert UnifiedProcurementLLM(provider=provider, model="test-model", api_key=None).is_available is False
+        assert UnifiedProcurementLLM(provider=provider, model="test-model", api_key="").is_available is False
 
-    g_client = GeminiProcurementClient(api_key="", model="gemini-2.5-flash", allow_env_fallback=False)
-    assert g_client.is_available is False
+    assert GeminiProcurementClient(api_key=None, model="gemini-2.5-flash").is_available is False
+    assert GeminiProcurementClient(api_key="", model="gemini-2.5-flash").is_available is False
+    assert os.path.exists(".env") is False
 
 
 def test_dataset_generation_caching_and_archiving(tmp_path):

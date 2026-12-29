@@ -60,9 +60,9 @@ flowchart TD
 ## 4. Multi-Provider LLM Generation & Ephemeral Key Architecture
 The system supports pluggable LLM backends via [UnifiedProcurementLLM](file:///Users/akshaykumar/code/qgenerator/src/tools/llm_client.py):
 - **Default Provider & Model**: `openai` / `gpt-6.2-sol` (reasoning-tier Sol/Astra models omit explicit `temperature` in Chat Completions calls).
-- **Google Gemini / OpenAI / OpenRouter / Ollama**: Dynamic model lists loaded from configuration (`GEMINI_MODELS`, `OPENAI_MODELS`, `OPENROUTER_MODELS`, `OLLAMA_MODELS`, `AI_MODEL`) plus free-form custom model input strings.
+- **Google Gemini / OpenAI / OpenRouter / Ollama**: Built-in model catalogs in [settings.py](file:///Users/akshaykumar/code/qgenerator/src/config/settings.py) plus free-form custom model input strings in the Web UI.
 - **AI Data Generation & Feedback**: `generate_catalog_with_ai()` and `apply_feedback_with_ai()` validate structured JSON outputs via Pydantic (`GeneratedCatalogResponse`) before feeding the document generators, with deterministic fallback when offline or on error.
-- **Strict Ephemeral API Key Isolation**: `app.py` initializes key inputs empty (`value=""`) and passes `allow_env_fallback=False`, ensuring API keys are never loaded from `.env`, never written to disk/cache/URLs/browser storage, and reset on every browser refresh.
+- **No `.env` & Web-UI-Only Ephemeral Keys**: `.env` and `.env.example` are removed. `AppSettings` is a plain Pydantic `BaseModel` with zero API key fields and zero env-var loading. `UnifiedProcurementLLM` and `GeminiProcurementClient` accept only the explicit in-memory key entered in the Web UI (cleared on every refresh).
 - **Document Rendering Quality**:
   - `rfi_baseline_specification.xlsx` stores baseline rates as numeric floats (`#,##0.00`) and supports round-trip loading via `load_skus_from_rfi_excel()`.
   - `vendor2_beta_box_clean_table.pdf` uses ASCII `INR` labels (avoiding Helvetica missing `₹` glyphs) and ReportLab `Paragraph` cells (zero mid-word truncation).

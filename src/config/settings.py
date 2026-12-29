@@ -1,45 +1,39 @@
-"""Configuration settings for Intelligent Procurement Assistant."""
-from typing import List, Dict, Optional
-from pydantic import Field
-from pydantic_settings import BaseSettings, SettingsConfigDict
+"""Configuration settings for Intelligent Procurement Assistant.
+
+No `.env` file is loaded and no API keys are stored in settings or environment variables.
+All API keys are supplied strictly at runtime via the Web UI (in-memory, session-only).
+"""
+from typing import List
+from pydantic import BaseModel, Field
 
 
-class AppSettings(BaseSettings):
-    """Application configuration loaded dynamically from environment variables and .env file."""
+class AppSettings(BaseModel):
+    """Static application defaults and dynamic model catalogs (no .env or API keys)."""
 
-    model_config = SettingsConfigDict(
-        env_file=".env",
-        env_file_encoding="utf-8",
-        extra="ignore"
-    )
+    # Default Provider & Model: OpenAI / gpt-6.2-sol
+    llm_provider: str = Field(default="openai", description="Default LLM Provider")
+    ai_model: str = Field(default="gpt-6.2-sol", description="Default AI Model identifier")
 
-    # Provider Selection: 'openai' | 'gemini' | 'openrouter' | 'ollama'
-    llm_provider: str = Field(default="openai", description="Active LLM Provider")
-    ai_model: str = Field(default="gpt-6.2-sol", description="Active AI Model identifier")
-
-    # Dynamic Model Catalogs (configured via environment or .env)
+    # Model Catalogs for UI dropdowns
     gemini_models: str = Field(
         default="gemini-2.5-flash,gemini-2.5-pro,gemini-1.5-pro,gemini-1.5-flash",
-        description="Comma-separated Gemini model identifiers"
+        description="Comma-separated Gemini model identifiers",
     )
     openai_models: str = Field(
         default="gpt-6.2-sol,gpt-6.1-sol,gpt-6-sol,gpt-5.6-sol,gpt-6.3-astra,gpt-6.1-terra,gpt-6-luna,gpt-4o,gpt-4o-mini",
-        description="Comma-separated OpenAI model identifiers"
+        description="Comma-separated OpenAI model identifiers",
     )
     openrouter_models: str = Field(
         default="anthropic/claude-3.5-sonnet,deepseek/deepseek-r1,meta-llama/llama-3.3-70b-instruct,google/gemini-2.5-flash,mistralai/mistral-large-2411",
-        description="Comma-separated OpenRouter model identifiers"
+        description="Comma-separated OpenRouter model identifiers",
     )
     ollama_models: str = Field(
         default="llama3.2,mistral,qwen2.5:7b,deepseek-r1:8b,phi4,llava",
-        description="Comma-separated Ollama model identifiers"
+        description="Comma-separated Ollama model identifiers",
     )
 
-    # API Keys & Endpoints
-    gemini_api_key: str = Field(default="", description="Google Gemini API Key")
-    openai_api_key: str = Field(default="", description="OpenAI API Key")
+    # Default Provider Endpoints (no API keys stored here)
     openai_base_url: str = Field(default="https://api.openai.com/v1", description="OpenAI Base URL")
-    openrouter_api_key: str = Field(default="", description="OpenRouter API Key")
     openrouter_base_url: str = Field(default="https://openrouter.ai/api/v1", description="OpenRouter Base URL")
     ollama_base_url: str = Field(default="http://localhost:11434/v1", description="Ollama Local Base URL")
 
@@ -50,7 +44,7 @@ class AppSettings(BaseSettings):
     debug: bool = Field(default=False, description="Enable debug logging")
 
     def get_models_for_provider(self, provider: str) -> List[str]:
-        """Dynamically retrieve model list for a given provider based on configuration."""
+        """Retrieve model list for a given provider."""
         p = provider.lower().strip()
         raw_str = ""
         if p == "gemini":
@@ -63,11 +57,8 @@ class AppSettings(BaseSettings):
             raw_str = self.ollama_models
 
         models = [m.strip() for m in raw_str.split(",") if m.strip()]
-        
-        # Ensure configured ai_model is present in the list if provider matches
         if p == self.llm_provider.lower() and self.ai_model and self.ai_model not in models:
             models.insert(0, self.ai_model)
-            
         return models if models else [self.ai_model]
 
 

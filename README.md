@@ -24,11 +24,11 @@ An enterprise B2B SaaS application for strategic procurement teams. Ingests unst
 3. **Line-Level Visual Proof & Deal Auditability**:
    - Ground truth inspection drawer displaying exact verbatim snippets, page numbers, row coordinates, AI confidence scores, and raw 2-part rate card photo previews.
 
-4. **AI-Powered Dataset Generation, Feedback & Ephemeral API Key Security**:
-   - Pluggable support for **Google Gemini**, **OpenAI**, **OpenRouter**, and **Ollama** (Local).
-   - Models are dynamically configured via `.env` options (`GEMINI_MODELS`, `OPENAI_MODELS`, `OPENROUTER_MODELS`, `OLLAMA_MODELS`, `AI_MODEL`) or custom model input strings without hardcoding.
+4. **AI-Powered Dataset Generation, Feedback & Web-UI-Only Ephemeral API Keys**:
+   - Pluggable support for **OpenAI** (default: `gpt-6.2-sol`), **Google Gemini**, **OpenRouter**, and **Ollama** (Local).
+   - Built-in model catalogs live in [settings.py](file:///Users/akshaykumar/code/qgenerator/src/config/settings.py), plus custom model string entry in the sidebar.
    - Selected provider and model power **fresh catalog generation**, **natural-language feedback mutation** (with Pydantic validation and deterministic category-scoped fallback), and **matrix interrogation**.
-   - **Strict Ephemeral API Keys**: Keys entered in the UI are never read from `.env`, never written to disk/cache/URLs/browser storage, and are cleared on every page refresh.
+   - **No `.env` & Strictly Ephemeral API Keys**: There is no `.env` file and no environment variable lookup. Only the API key entered directly in the Web UI is used — it stays strictly in memory for the current session and clears on every refresh.
 
 ---
 
@@ -44,36 +44,8 @@ source .venv/bin/activate
 pip install -r requirements.txt
 ```
 
-### 2. Configure Settings & Models
-Copy `.env.example` to `.env` if you want to customize model dropdown lists or defaults (`LLM_PROVIDER`, `AI_MODEL`, `USD_INR_RATE`, `DATASET_DIR`). Note that the Streamlit UI **never** pre-loads API keys from `.env` — enter keys in the sidebar per session (lost on every browser refresh).
-```bash
-cp .env.example .env
-```
-
-Edit `.env`:
-```env
-# Provider Selection: 'openai' | 'gemini' | 'openrouter' | 'ollama'
-LLM_PROVIDER=openai
-AI_MODEL=gpt-6.2-sol
-
-# Dynamic model lists per provider (comma-separated):
-GEMINI_MODELS=gemini-2.5-flash,gemini-2.5-pro,gemini-1.5-pro,gemini-1.5-flash
-OPENAI_MODELS=gpt-6.2-sol,gpt-6.1-sol,gpt-6-sol,gpt-5.6-sol,gpt-6.3-astra,gpt-6.1-terra,gpt-6-luna,gpt-4o,gpt-4o-mini
-OPENROUTER_MODELS=anthropic/claude-3.5-sonnet,deepseek/deepseek-r1,meta-llama/llama-3.3-70b-instruct
-OLLAMA_MODELS=llama3.2,mistral,qwen2.5:7b,deepseek-r1:8b
-
-# API Keys & Endpoints
-GEMINI_API_KEY=your_gemini_api_key_here
-OPENAI_API_KEY=your_openai_api_key_here
-OPENROUTER_API_KEY=your_openrouter_api_key_here
-OLLAMA_BASE_URL=http://localhost:11434/v1
-
-# Parameters
-USD_INR_RATE=84.0
-DATASET_DIR=./vendor_dataset
-```
-
-### 3. Launch Web Application (Local Streamlit)
+### 2. Launch Web Application (Local Streamlit)
+No `.env` file is required or used. Launch Streamlit directly and optionally paste your API key in the sidebar (cleared on every refresh):
 ```bash
 .venv/bin/streamlit run app.py
 ```
@@ -92,14 +64,14 @@ The repository is 100% Hostinger-compatible out of the box:
 
 ## ⚙️ Model Provider Reference
 
-| Provider | Config Options in `.env` | Usage |
+| Provider | Default Models | Auth |
 | :--- | :--- | :--- |
-| **Google Gemini** | `GEMINI_MODELS`, `GEMINI_API_KEY` | Set API key and desired model |
-| **OpenAI** | `OPENAI_MODELS`, `OPENAI_API_KEY` | Standard OpenAI endpoint or compatible gateway |
-| **OpenRouter** | `OPENROUTER_MODELS`, `OPENROUTER_API_KEY` | Multi-model routing (Claude, DeepSeek, Llama) |
-| **Ollama (Local)** | `OLLAMA_MODELS`, `OLLAMA_BASE_URL` | Local air-gapped LLM runner (`ollama serve`) |
-| **Custom Model** | `AI_MODEL` or UI Free-form String | Any custom or fine-tuned model ID |
-| **Offline Mode** | Fallback Deterministic Engine | Runs out-of-the-box with zero API key configuration |
+| **OpenAI (Default)** | `gpt-6.2-sol`, `gpt-6.1-sol`, `gpt-6-sol`, `gpt-5.6-sol`, `gpt-6.3-astra`, `gpt-6.1-terra`, `gpt-6-luna`, `gpt-4o`, `gpt-4o-mini` | Session-only key entered in Web UI |
+| **Google Gemini** | `gemini-2.5-flash`, `gemini-2.5-pro`, `gemini-1.5-pro`, `gemini-1.5-flash` | Session-only key entered in Web UI |
+| **OpenRouter** | `anthropic/claude-3.5-sonnet`, `deepseek/deepseek-r1`, `meta-llama/llama-3.3-70b-instruct` | Session-only key entered in Web UI |
+| **Ollama (Local)** | `llama3.2`, `mistral`, `qwen2.5:7b`, `deepseek-r1:8b` | Local endpoint (`http://localhost:11434/v1`), no key needed |
+| **Custom Model** | Any free-form model ID in sidebar | Session-only key entered in Web UI |
+| **Offline Mode** | Fallback Deterministic Engine | No key required |
 
 ---
 

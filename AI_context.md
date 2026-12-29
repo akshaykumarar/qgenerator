@@ -15,14 +15,14 @@ The Intelligent Procurement Assistant is an enterprise B2B SaaS web application 
 - **Matrix Builder & Split-Award Optimizer**: [src/analytics/matrix_builder.py](file:///Users/akshaykumar/code/qgenerator/src/analytics/matrix_builder.py), [src/analytics/optimizer.py](file:///Users/akshaykumar/code/qgenerator/src/analytics/optimizer.py)
 - **UI Design System & Visual Proof Components**: [src/ui/styles.py](file:///Users/akshaykumar/code/qgenerator/src/ui/styles.py), [src/ui/components.py](file:///Users/akshaykumar/code/qgenerator/src/ui/components.py)
 
-## Dynamic Config-Driven Multi-Provider Support & Security
-1. **OpenAI (Default)**: Default provider `openai` and default model `gpt-6.2-sol`. Configured dynamically via `OPENAI_MODELS` in `.env` (defaults: `gpt-6.2-sol`, `gpt-6.1-sol`, `gpt-6-sol`, `gpt-5.6-sol`, `gpt-6.3-astra`, `gpt-6.1-terra`, `gpt-6-luna`, `gpt-4o`, `gpt-4o-mini`). Reasoning-tier models (`-sol`, `-astra`, `o1`, `o3`, `o4`) omit explicit `temperature`.
-2. **Google Gemini**: Configured dynamically via `GEMINI_MODELS` in `.env` (defaults: `gemini-2.5-flash`, `gemini-2.5-pro`, `gemini-1.5-pro`)
-3. **OpenRouter**: Configured dynamically via `OPENROUTER_MODELS` in `.env` (defaults: `anthropic/claude-3.5-sonnet`, `deepseek/deepseek-r1`, `meta-llama/llama-3.3-70b-instruct`)
-4. **Ollama (Local)**: Configured dynamically via `OLLAMA_MODELS` in `.env` (defaults: `llama3.2`, `mistral`, `qwen2.5:7b`, `deepseek-r1:8b`) via `http://localhost:11434/v1`
-5. **Custom Model Input**: Fully supported in both `.env` (`AI_MODEL=any-custom-id`) and UI free-form input mode.
+## Multi-Provider Support & Ephemeral Key Architecture (No `.env`)
+1. **OpenAI (Default)**: Default provider `openai` and default model `gpt-6.2-sol` (`gpt-6.2-sol`, `gpt-6.1-sol`, `gpt-6-sol`, `gpt-5.6-sol`, `gpt-6.3-astra`, `gpt-6.1-terra`, `gpt-6-luna`, `gpt-4o`, `gpt-4o-mini`). Reasoning-tier models (`-sol`, `-astra`, `o1`, `o3`, `o4`) omit explicit `temperature`.
+2. **Google Gemini**: Built-in catalog (`gemini-2.5-flash`, `gemini-2.5-pro`, `gemini-1.5-pro`, `gemini-1.5-flash`).
+3. **OpenRouter**: Built-in catalog (`anthropic/claude-3.5-sonnet`, `deepseek/deepseek-r1`, `meta-llama/llama-3.3-70b-instruct`, `google/gemini-2.5-flash`, `mistralai/mistral-large-2411`).
+4. **Ollama (Local)**: Built-in catalog (`llama3.2`, `mistral`, `qwen2.5:7b`, `deepseek-r1:8b`, `phi4`, `llava`) via `http://localhost:11434/v1` (no API key required).
+5. **Custom Model Input**: Fully supported via UI free-form input mode.
 6. **AI Data Generation & Feedback**: `UnifiedProcurementLLM.generate_catalog_with_ai()` and `apply_feedback_with_ai()` drive catalog creation and feedback mutation using Pydantic validation (`GeneratedCatalogResponse`), falling back cleanly to deterministic generation/category-scoped feedback.
-7. **Ephemeral API Keys**: UI API key fields always start empty (`value=""`) and pass `allow_env_fallback=False`. Keys are never read from `.env` by the UI, never saved anywhere, and are lost on every page refresh.
+7. **No `.env` / Web-UI-Only Ephemeral Keys**: `.env` and `.env.example` have been removed. `AppSettings` is a plain Pydantic `BaseModel` with zero API key fields and zero env-var loading. `UnifiedProcurementLLM` and `GeminiProcurementClient` accept only the explicit in-memory API key typed into the Web UI — lost on every page refresh.
 
 ## Recent Fixes & Current State (Python 3.12.16 `.venv`)
 - Rebuilt broken Python 3.14 `.venv` using Python 3.12.16 and reinstalled `requirements.txt`.

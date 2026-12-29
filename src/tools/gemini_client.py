@@ -1,5 +1,4 @@
 """Gemini AI API Client for Multimodal Extraction & Split-Award Interrogation."""
-import os
 import json
 from typing import Optional, Dict, Any, List
 from google import genai
@@ -10,19 +9,16 @@ from src.models.schemas import CopilotQueryResponse
 
 
 class GeminiProcurementClient:
-    """Client for interacting with Google Gemini API."""
+    """Client for interacting with Google Gemini API using only an explicit in-memory key."""
 
     def __init__(
         self,
         api_key: Optional[str] = None,
         model: Optional[str] = None,
-        allow_env_fallback: bool = False,
     ):
-        """Initialize the Gemini client without leaking env keys when api_key is explicitly passed."""
+        """Initialize the Gemini client solely from the explicitly supplied API key."""
         settings = get_settings()
-        use_env = allow_env_fallback and (api_key is None)
-        provided_key = (api_key or "").strip()
-        self.api_key = provided_key or (settings.gemini_api_key or os.getenv("GEMINI_API_KEY", "") if use_env else "")
+        self.api_key = (api_key or "").strip()
         self.model_name = model or settings.ai_model
         self._client: Optional[genai.Client] = None
         if self.api_key:

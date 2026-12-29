@@ -1,11 +1,9 @@
-"""Unified Multi-Provider LLM Client supporting Gemini, OpenAI, OpenRouter, and Ollama.
+"""Unified Multi-Provider LLM Client supporting OpenAI, Gemini, OpenRouter, and Ollama.
 
 Security guarantee:
-- When `api_key` is explicitly supplied (including empty string `""`), this client NEVER
-  falls back to `.env` or environment variables. This ensures UI-entered API keys stay
-  strictly ephemeral in memory and are cleared on every browser refresh.
+- Uses ONLY the API key passed explicitly in memory from the Web UI (never reads `.env`
+  or environment variables). API keys are never persisted anywhere and clear on refresh.
 """
-import os
 import re
 import json
 from typing import Optional, Dict, Any, List, Tuple
@@ -72,16 +70,14 @@ class UnifiedProcurementLLM:
         model: Optional[str] = None,
         api_key: Optional[str] = None,
         base_url: Optional[str] = None,
-        allow_env_fallback: bool = False,
     ):
-        """Initialize the LLM client for the selected provider and model.
+        """Initialize the LLM client using ONLY the explicitly supplied in-memory API key.
 
         Args:
-            provider: One of 'gemini', 'openai', 'openrouter', or 'ollama'.
+            provider: One of 'openai', 'gemini', 'openrouter', or 'ollama'.
             model: Model identifier string (configured or custom).
-            api_key: Ephemeral API key. If passed explicitly (even `""`), env fallback is disabled.
+            api_key: Ephemeral API key from Web UI. Never read from .env or env vars.
             base_url: Optional endpoint URL override.
-            allow_env_fallback: Only used for CLI/non-UI callers when api_key is None.
         """
         settings = get_settings()
         self.provider = (provider or settings.llm_provider).lower().strip()
@@ -90,26 +86,22 @@ class UnifiedProcurementLLM:
         self._gemini_client: Optional[genai.Client] = None
         self._openai_client: Optional[OpenAI] = None
 
-        use_env = allow_env_fallback and (api_key is None)
         provided_key = (api_key or "").strip()
 
         if self.provider == "gemini":
-            key = provided_key or (settings.gemini_api_key or os.getenv("GEMINI_API_KEY", "") if use_env else "")
-            if key:
-                self._gemini_client = genai.Client(api_key=key)
+            if provided_key:
+                self._gemini_client = genai.Client(api_key=provided_key)
 
         elif self.provider == "openai":
-            key = provided_key or (settings.openai_api_key or os.getenv("OPENAI_API_KEY", "") if use_env else "")
             url = (base_url or settings.openai_base_url).strip()
-            if key:
-                self._openai_client = OpenAI(api_key=key, base_url=url)
+            if provided_key:
+                self._openai_client = OpenAI(api_key=provided_key, base_url=url)
 
         elif self.provider == "openrouter":
-            key = provided_key or (settings.openrouter_api_key or os.getenv("OPENROUTER_API_KEY", "") if use_env else "")
             url = (base_url or settings.openrouter_base_url).strip()
-            if key:
+            if provided_key:
                 self._openai_client = OpenAI(
-                    api_key=key,
+                    api_key=provided_key,
                     base_url=url,
                     default_headers={
                         "HTTP-Referer": "https://enterprise-procurement.local",

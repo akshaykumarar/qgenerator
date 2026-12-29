@@ -12,6 +12,8 @@ venv/
 env/
 .pytest_cache/
 
+graphify-out
+
 # Generated dataset & archive (Do not push test files to git)
 vendor_dataset/
 archive/

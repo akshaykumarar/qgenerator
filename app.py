@@ -65,17 +65,17 @@ with st.sidebar:
             "Active Model",
             options=configured_models,
             index=0,
-            help="Configured model list from .env settings",
+            help="Built-in model catalog for the selected provider",
         )
     else:
         selected_model = st.text_input(
             "Custom Model ID",
             value=settings.ai_model,
-            help="Enter any custom model identifier for this provider (e.g. gpt-4.5-preview, qwen2.5:14b)",
+            help="Enter any custom model identifier for this provider (e.g. gpt-6.2-sol, qwen2.5:14b)",
         )
 
-    # STRICT SECURITY: API key is NEVER pre-loaded from .env, NEVER saved to disk/cache/URL,
-    # and automatically cleared on every browser refresh.
+    # STRICT SECURITY: No .env file exists and no env vars are read.
+    # The API key comes solely from this input, lives only in memory, and clears on refresh.
     custom_api_key = ""
     custom_base_url = ""
 
@@ -114,24 +114,23 @@ with st.sidebar:
         st.caption("ℹ️ Ensure Ollama is running locally (`ollama serve`). No API key required.")
 
     if selected_provider != "ollama":
-        st.caption("🔒 API key is never saved anywhere (no `.env`, disk, cache, or browser storage) and resets on every refresh.")
+        st.caption("🔒 Only the key entered here is used. Nothing is loaded from env or saved anywhere, and it clears on every refresh.")
 
     st.markdown("---")
     st.markdown("### 💱 Normalization Parameters")
     usd_rate = st.number_input("USD to INR Rate (INR)", value=settings.usd_inr_rate, min_value=1.0, max_value=200.0, step=0.5)
 
     st.markdown("---")
-    st.caption("Autonomous Strategic Sourcing Engine v2.7.0")
+    st.caption("Autonomous Strategic Sourcing Engine v2.8.0")
 
 # ---------------------------------------------------------------------------
-# 3. INITIALIZE LLM CLIENT (EPHEMERAL KEY ONLY - NO ENV FALLBACK)
+# 3. INITIALIZE LLM CLIENT (WEB UI KEY ONLY - NO .ENV OR ENV VARS)
 # ---------------------------------------------------------------------------
 llm_client = UnifiedProcurementLLM(
     provider=selected_provider,
     model=selected_model,
     api_key=custom_api_key,
     base_url=custom_base_url,
-    allow_env_fallback=False,
 )
 is_api_active = llm_client.is_available
 
