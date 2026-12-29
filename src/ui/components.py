@@ -1,197 +1,246 @@
-"""UI Components for Autonomous RFx Intelligent Sourcing & Normalization Assistant."""
+"""Reusable, compact UI components for the Autonomous RFx Normalization Engine."""
+import html
 import os
-import streamlit as st
-import pandas as pd
+from typing import Any, Dict, List, Optional
+
 import plotly.express as px
 import plotly.graph_objects as go
-from typing import Dict, List, Optional, Any
+import streamlit as st
 
-from src.models.schemas import (
-    VendorBidResponse,
-    RFxComparisonRow,
-    SplitAwardSummary,
-    LineProof,
-)
 from src.generator.packaging_generator import (
     DEFAULT_PACKAGING_SKUS,
-    get_cached_file,
     create_dataset_zip,
+    get_cached_file,
 )
+from src.models.schemas import SplitAwardSummary, VendorBidResponse
 
 
 def render_file_badges(dataset_dir: str = "./vendor_dataset") -> None:
-    """Render file card badges with live in-memory download buttons for all 6 generated artifacts (RFI + 5 Vendors)."""
+    """Render compact 3x2 artifact cards with inline download actions for all 6 files.
+
+    Args:
+        dataset_dir: Directory containing generated RFI and vendor files.
+    """
     files_meta = [
         {
             "name": "rfi_baseline_specification.xlsx",
-            "vendor": "🎯 Master RFI Document",
-            "format": "Excel (.xlsx)",
+            "title": "Master RFI Baseline",
+            "tag": "XLSX",
             "type": "excel",
-            "desc": "Official RFI & BOQ (50-500 units, standard UOMs)",
+            "desc": "30 SKUs, 50–500 qty, standard UOMs",
             "mime": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-            "label": "📥 Download RFI Excel"
         },
         {
             "name": "vendor1_alpha_pack_custom_excel.xlsx",
-            "vendor": "Vendor 1: Alpha Pack",
-            "format": "Excel (.xlsx)",
+            "title": "Vendor 1: Alpha Pack",
+            "tag": "XLSX",
             "type": "excel",
-            "desc": "Custom headers, MOQs & freight notes",
+            "desc": "Custom headers, MOQs & tier dup",
             "mime": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-            "label": "📥 Download Excel"
         },
         {
             "name": "vendor2_beta_box_clean_table.pdf",
-            "vendor": "Vendor 2: Beta Box",
-            "format": "Vector PDF (.pdf)",
+            "title": "Vendor 2: Beta Box",
+            "tag": "PDF",
             "type": "pdf",
-            "desc": "Tabular rate card & 5% volume discount footnote",
+            "desc": "Vector table + 5% footnote discount",
             "mime": "application/pdf",
-            "label": "📥 Download PDF"
         },
         {
             "name": "vendor3_gamma_packaging_prose.docx",
-            "vendor": "Vendor 3: Gamma Pack",
-            "format": "Word (.docx)",
+            "title": "Vendor 3: Gamma Pack",
+            "tag": "DOCX",
             "type": "word",
-            "desc": "Prose SLA, 100% warranty, freight 3% & extra item",
+            "desc": "Prose SLA, 3% freight & extra item",
             "mime": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-            "label": "📥 Download Word"
         },
         {
             "name": "vendor4_delta_angled_ratecard.png",
-            "vendor": "Vendor 4: Delta Print",
-            "format": "Angled Photo (2-Part)",
+            "title": "Vendor 4: Delta Print",
+            "tag": "PNG x2",
             "type": "image",
-            "desc": "Smartphone snap in 2 parts with perspective skew",
+            "desc": "2-part skewed rate-card photos",
             "mime": "image/png",
-            "label": "📥 Download Image"
         },
         {
             "name": "vendor5_epsilon_global_raw_email.txt",
-            "vendor": "Vendor 5: Epsilon Global",
-            "format": "Raw Email (.txt)",
+            "title": "Vendor 5: Epsilon Global",
+            "tag": "EMAIL",
             "type": "email",
-            "desc": "USD rates ($) with flat ocean freight ($350)",
+            "desc": "USD quotes, $350 freight & OOS lines",
             "mime": "text/plain",
-            "label": "📥 Download Email"
         },
     ]
 
-    st.markdown('<div class="file-badge-grid">', unsafe_allow_html=True)
-    cols = st.columns(len(files_meta))
-    
-    for idx, (col, meta) in enumerate(zip(cols, files_meta)):
-        file_bytes = get_cached_file(meta["name"], target_dir=dataset_dir)
-        exists = file_bytes is not None and len(file_bytes) > 0
-        size_kb = round(len(file_bytes) / 1024, 1) if exists else 0
-        status_text = f"✓ Ready ({size_kb} KB)" if exists else "⚠️ Missing"
-        status_color = "#00A88F" if exists else "#D97706"
+    for row_start in range(0, len(files_meta), 3):
+        cols = st.columns(3)
+        for offset, meta in enumerate(files_meta[row_start : row_start + 3]):
+            idx = row_start + offset
+            file_bytes = get_cached_file(meta["name"], target_dir=dataset_dir)
+            exists = file_bytes is not None and len(file_bytes) > 0
+            size_kb = round(len(file_bytes) / 1024, 1) if exists else 0
+            status_text = f"Ready · {size_kb} KB" if exists else "Missing"
+            status_color = "#187574" if exists else "#600000"
 
-        with col:
-            st.markdown(f"""
-            <div class="file-badge-card {meta['type']}">
-                <div class="file-badge-info" style="width: 100%;">
-                    <h5>{meta['vendor']}</h5>
-                    <p><b>{meta['format']}</b> | <span style="color:{status_color};font-weight:600;">{status_text}</span></p>
-                    <p style="color:#64748B;font-size:0.7rem;margin-top:2px;">{meta['desc']}</p>
-                </div>
-            </div>
-            """, unsafe_allow_html=True)
-
-            if exists:
-                st.download_button(
-                    label=meta["label"],
-                    data=file_bytes,
-                    file_name=meta["name"],
-                    mime=meta["mime"],
-                    key=f"dl_btn_{idx}_{meta['name']}",
-                    use_container_width=True
+            with cols[offset]:
+                st.markdown(
+                    f"""
+                    <div class="artifact-card">
+                        <div class="artifact-top">
+                            <span class="artifact-title">{html.escape(meta['title'])}</span>
+                            <span class="artifact-tag {meta['type']}">{meta['tag']}</span>
+                        </div>
+                        <div class="artifact-meta">
+                            {html.escape(meta['desc'])} &middot;
+                            <span style="color:{status_color};font-weight:600;">{status_text}</span>
+                        </div>
+                    </div>
+                    """,
+                    unsafe_allow_html=True,
                 )
-    st.markdown('</div>', unsafe_allow_html=True)
+                if exists:
+                    st.download_button(
+                        label=f"Download {meta['tag']}",
+                        data=file_bytes,
+                        file_name=meta["name"],
+                        mime=meta["mime"],
+                        key=f"dl_btn_{idx}_{meta['name']}",
+                        width="stretch",
+                    )
 
 
 def render_dataset_download_actions(dataset_dir: str = "./vendor_dataset") -> None:
-    """Render full ZIP bundle download button and archive summary for all 6 generated files."""
+    """Render full 6-file ZIP bundle download action and archive count chip.
+
+    Args:
+        dataset_dir: Directory containing generated RFI and vendor files.
+    """
     zip_bytes = create_dataset_zip(target_dir=dataset_dir)
     archive_dir = os.path.join(dataset_dir, "archive")
     archive_count = len(os.listdir(archive_dir)) if os.path.exists(archive_dir) else 0
 
-    c1, c2 = st.columns([2, 1])
+    c1, c2 = st.columns([2.4, 1])
     with c1:
-        if zip_bytes and len(zip_bytes) > 0:
+        if zip_bytes:
             st.download_button(
-                label="📦 Download Complete 6-File RFx & Vendor Dataset (ZIP Bundle)",
+                label="Download Complete 6-File RFx Bundle (.zip)",
                 data=zip_bytes,
                 file_name="RFx_and_5_Vendor_Dataset.zip",
                 mime="application/zip",
                 type="primary",
-                use_container_width=True,
-                help="Download all 6 multi-format files (RFI Excel/Prompt, Vendor 1 Excel, Vendor 2 PDF, Vendor 3 Word, Vendor 4 Dual Photos, Vendor 5 USD Email) in a single zip archive."
+                width="stretch",
+                help="Downloads Master RFI + all 5 vendor proposals (including dual photos) in one ZIP.",
             )
     with c2:
-        if archive_count > 0:
-            st.caption(f"📁 **Auto-Archive Active**: {archive_count} prior datasets archived in cache.")
+        label = (
+            f"Auto-archive: {archive_count} saved run(s)"
+            if archive_count > 0
+            else "Auto-archive active"
+        )
+        st.markdown(
+            f'<div class="sidebar-note" style="text-align:center;margin-top:2px;">{html.escape(label)}</div>',
+            unsafe_allow_html=True,
+        )
 
 
 def _format_currency(val: float) -> str:
-    """Helper to format currency cleanly across Cr, Lakhs, or Thousands."""
+    """Format INR currency compactly across Cr, Lakhs, or Thousands."""
     if val >= 1e7:
         return f"₹ {val / 1e7:.2f} Cr"
-    elif val >= 1e5:
-        return f"₹ {val / 1e5:.2f} Lakhs"
-    elif val >= 1e3:
+    if val >= 1e5:
+        return f"₹ {val / 1e5:.2f} L"
+    if val >= 1e3:
         return f"₹ {val / 1e3:.1f} K"
-    else:
-        return f"₹ {val:,.2f}"
+    return f"₹ {val:,.2f}"
 
 
 def render_kpi_cards(deal_totals: Dict[str, Any], vendor_responses: Dict[str, VendorBidResponse]) -> None:
-    """Render executive KPI cards for total deal value, savings, coverage, and footnote alerts."""
+    """Render the slim 4-card executive KPI strip above the main tabs.
+
+    Args:
+        deal_totals: Portfolio aggregate totals calculated by ComparisonMatrixBuilder.
+        vendor_responses: Parsed vendor bid responses keyed by vendor ID.
+    """
+    baseline_val = deal_totals.get("total_baseline_inr", 0.0)
+    optimal_val = deal_totals.get("total_optimal_l1_inr", 0.0)
+    savings_val = deal_totals.get("total_savings_inr", 0.0)
+    savings_pct = deal_totals.get("total_savings_pct", 0.0)
+    total_units = deal_totals.get("total_units", 0)
+    v2_disc = deal_totals.get("vendor2_discount_inr", 0.0)
+
+    total_vendors = len(vendor_responses) or 5
+    full_coverage = sum(
+        1 for v in vendor_responses.values() if v.total_items_quoted >= v.total_items_requested
+    )
+    v5 = vendor_responses.get("vendor_5")
+    v5_text = (
+        f"V5: {v5.total_items_quoted}/{v5.total_items_requested} lines (USD)"
+        if v5
+        else "All vendor lines checked"
+    )
+
     col1, col2, col3, col4 = st.columns(4)
 
-    baseline_val = deal_totals.get("total_baseline_inr", 0)
-    optimal_val = deal_totals.get("total_optimal_l1_inr", 0)
-    savings_val = deal_totals.get("total_savings_inr", 0)
-    savings_pct = deal_totals.get("total_savings_pct", 0)
-
     with col1:
-        st.markdown(f"""
-        <div class="metric-card">
-            <div class="metric-label">RFx Portfolio Baseline</div>
-            <div class="metric-value">{_format_currency(baseline_val)}</div>
-            <div class="metric-sub" style="color:#64748B;">30 Packaging Consumables (50-500 Qty)</div>
-        </div>
-        """, unsafe_allow_html=True)
+        st.markdown(
+            f"""
+            <div class="kpi-card">
+                <div class="kpi-head">
+                    <span class="kpi-label">Portfolio Baseline</span>
+                    <span class="kpi-chip yellow">30 SKUs</span>
+                </div>
+                <div class="kpi-value">{_format_currency(baseline_val)}</div>
+                <div class="kpi-sub">{total_units:,} total units/kg/m</div>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
 
     with col2:
-        st.markdown(f"""
-        <div class="metric-card accent">
-            <div class="metric-label">Optimal Split-Award Deal</div>
-            <div class="metric-value" style="color:#00A88F;">{_format_currency(optimal_val)}</div>
-            <div class="metric-sub">Net Savings: {_format_currency(savings_val)} ({savings_pct:.1f}%)</div>
-        </div>
-        """, unsafe_allow_html=True)
+        st.markdown(
+            f"""
+            <div class="kpi-card">
+                <div class="kpi-head">
+                    <span class="kpi-label">Optimal Split-Award</span>
+                    <span class="kpi-chip teal">{savings_pct:.1f}% saved</span>
+                </div>
+                <div class="kpi-value accent">{_format_currency(optimal_val)}</div>
+                <div class="kpi-sub">Net savings {_format_currency(savings_val)}</div>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
 
     with col3:
-        v5_quoted = vendor_responses.get("vendor_5", None)
-        v5_quoted_count = v5_quoted.total_items_quoted if v5_quoted else 27
-        st.markdown(f"""
-        <div class="metric-card">
-            <div class="metric-label">Bid Completeness</div>
-            <div class="metric-value">4 / 5 <span style="font-size:1rem;color:#64748B;">100%</span></div>
-            <div class="metric-sub" style="color:#D97706;">Vendor 5: {v5_quoted_count}/30 lines (USD Quote)</div>
-        </div>
-        """, unsafe_allow_html=True)
+        st.markdown(
+            f"""
+            <div class="kpi-card">
+                <div class="kpi-head">
+                    <span class="kpi-label">Bid Completeness</span>
+                    <span class="kpi-chip lavender">100% check</span>
+                </div>
+                <div class="kpi-value">{full_coverage} / {total_vendors}</div>
+                <div class="kpi-sub">{html.escape(v5_text)}</div>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
 
     with col4:
-        st.markdown(f"""
-        <div class="metric-card warning">
-            <div class="metric-label">Buried Footnote Impact</div>
-            <div class="metric-value" style="color:#D97706;">5% Volume Disc</div>
-            <div class="metric-sub">Vendor 2 (&gt;1,500 Units) = Landed TCO Benefit</div>
-        </div>
-        """, unsafe_allow_html=True)
+        disc_label = _format_currency(v2_disc) if v2_disc > 0 else "N/A"
+        st.markdown(
+            f"""
+            <div class="kpi-card">
+                <div class="kpi-head">
+                    <span class="kpi-label">Footnote Discount</span>
+                    <span class="kpi-chip coral">V2 Clause</span>
+                </div>
+                <div class="kpi-value">5% off PO</div>
+                <div class="kpi-sub">Saves {disc_label} (&gt;1,500 qty)</div>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
 
 
 def render_line_level_proof_drawer(
@@ -200,133 +249,170 @@ def render_line_level_proof_drawer(
     dataset_dir: str = "./vendor_dataset",
     active_skus: Optional[List[Dict[str, Any]]] = None,
 ) -> None:
-    """Render interactive line-level visual proof & ground truth inspection drawer."""
+    """Render a clean 3-column responsive grid of line-level ground truth proofs.
+
+    Args:
+        selected_sku: SKU code selected for audit inspection.
+        vendor_responses: Parsed vendor bid responses keyed by vendor ID.
+        dataset_dir: Directory containing generated artifacts (used for Vendor 4 images).
+        active_skus: Active catalog SKUs; falls back to DEFAULT_PACKAGING_SKUS.
+    """
     catalog = active_skus if active_skus else DEFAULT_PACKAGING_SKUS
     sku_info = next((s for s in catalog if s["code"] == selected_sku), None)
     if not sku_info:
         st.warning("Select a valid SKU code to inspect visual proof.")
         return
 
-    st.markdown(f"""
-    <div style="background:#002B49; color:#FFFFFF; padding:0.85rem 1.25rem; border-radius:8px 8px 0 0; margin-top:1rem;">
-        <h4 style="margin:0; font-size:1.1rem; color:#FFFFFF;">
-            🔍 Ground Truth Audit Trace: <span style="color:#00E5C0;">{selected_sku}</span> — {sku_info['name']}
-        </h4>
-        <p style="margin:0.25rem 0 0 0; font-size:0.8rem; color:#A0C4DE;">
-            Category: <b>{sku_info['category']}</b> | UOM: <b>{sku_info['uom']}</b> | Internal Baseline: <b>₹ {sku_info['base_rate']:.2f}</b> | BOQ Volume: <b>{sku_info['annual_volume']:,} {sku_info['uom']}</b>
-        </p>
-    </div>
-    """, unsafe_allow_html=True)
+    st.markdown(
+        f"""
+        <div class="proof-banner">
+            <div style="display:flex;align-items:center;gap:0.55rem;flex-wrap:wrap;">
+                <span class="proof-sku">{html.escape(selected_sku)}</span>
+                <span style="font-size:0.9rem;font-weight:600;color:#050038;">{html.escape(sku_info['name'])}</span>
+            </div>
+            <div style="font-size:0.75rem;color:#555A6A;">
+                <b>{html.escape(sku_info['category'])}</b> &middot;
+                {html.escape(sku_info['uom'])} &middot;
+                Baseline <b>₹ {sku_info['base_rate']:.2f}</b> &middot;
+                Qty <b>{sku_info['annual_volume']:,}</b>
+            </div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
 
-    proof_cols = st.columns(len(vendor_responses))
-    
-    for col, (v_id, v_resp) in zip(proof_cols, vendor_responses.items()):
-        item = v_resp.line_items.get(selected_sku)
-        with col:
-            if item and item.is_quoted:
-                confidence_pct = int(item.proof.confidence_score * 100)
-                badge_bg = "#E6FFFA" if confidence_pct >= 95 else "#FEF3C7"
-                badge_fg = "#00A88F" if confidence_pct >= 95 else "#D97706"
+    items = list(vendor_responses.items())
+    for row_start in range(0, len(items), 3):
+        cols = st.columns(3)
+        for offset, (v_id, v_resp) in enumerate(items[row_start : row_start + 3]):
+            item = v_resp.line_items.get(selected_sku)
+            with cols[offset]:
+                if item and item.is_quoted:
+                    conf_pct = int(item.proof.confidence_score * 100)
+                    chip_cls = "teal" if conf_pct >= 95 else "yellow"
+                    st.markdown(
+                        f"""
+                        <div class="proof-card">
+                            <div class="proof-head">
+                                <span class="proof-vendor">{html.escape(v_resp.vendor_name)}</span>
+                                <span class="kpi-chip {chip_cls}">{conf_pct}%</span>
+                            </div>
+                            <div class="proof-rate">
+                                ₹ {item.normalized_rate:.2f}
+                                <span style="font-size:0.72rem;font-weight:400;color:#6B6F7E;">
+                                    ({html.escape(item.raw_currency)} {item.raw_rate:.2f} / {html.escape(item.raw_uom)})
+                                </span>
+                            </div>
+                            <div class="proof-meta">
+                                {html.escape(item.proof.source_format)} &middot; {html.escape(item.proof.page_or_row)}
+                            </div>
+                            <div class="proof-snippet">{html.escape(item.proof.raw_snippet)}</div>
+                            <div class="proof-note">{html.escape(item.proof.normalization_notes)}</div>
+                        </div>
+                        """,
+                        unsafe_allow_html=True,
+                    )
+                    if v_id == "vendor_4":
+                        _render_vendor4_snapshot_expander(dataset_dir)
+                else:
+                    oos_snippet = (
+                        item.proof.raw_snippet
+                        if item and item.proof and item.proof.raw_snippet
+                        else f"{selected_sku}: OUT OF STOCK / UNABLE TO QUOTE"
+                    )
+                    st.markdown(
+                        f"""
+                        <div class="proof-card oos">
+                            <div class="proof-head">
+                                <span class="proof-vendor" style="color:#600000;">{html.escape(v_resp.vendor_name)}</span>
+                                <span class="kpi-chip coral">OOS</span>
+                            </div>
+                            <div class="proof-meta" style="color:#7A2323;">
+                                Marked unquoted / out of stock in source bid.
+                            </div>
+                            <div class="proof-snippet" style="color:#600000;background:#FFFFFF;border-color:#F4C7C7;">
+                                {html.escape(oos_snippet)}
+                            </div>
+                        </div>
+                        """,
+                        unsafe_allow_html=True,
+                    )
 
-                st.markdown(f"""
-                <div class="proof-box">
-                    <div class="proof-title">
-                        <span>{v_resp.vendor_name}</span>
-                        <span style="background:{badge_bg}; color:{badge_fg}; font-size:0.7rem; padding:2px 6px; border-radius:4px; font-weight:700;">
-                            {confidence_pct}% AI Confidence
-                        </span>
-                    </div>
-                    <div style="margin-top:0.4rem; font-size:0.82rem;">
-                        <b>Rate:</b> <span style="font-size:1.05rem; font-weight:700; color:#002B49;">₹ {item.normalized_rate:.2f}</span>
-                        <span style="font-size:0.75rem; color:#64748B;">({item.raw_currency} {item.raw_rate:.2f} / {item.raw_uom})</span>
-                    </div>
-                    <div style="font-size:0.75rem; color:#475569; margin-top:4px;">
-                        <b>Source:</b> {item.proof.source_format} ({item.proof.page_or_row})
-                    </div>
-                    <div class="proof-snippet">
-                        {item.proof.raw_snippet}
-                    </div>
-                    <div style="font-size:0.72rem; color:#00A88F; margin-top:2px;">
-                        <i>ℹ️ {item.proof.normalization_notes}</i>
-                    </div>
-                </div>
-                """, unsafe_allow_html=True)
 
-                if v_id == "vendor_4":
-                    img_p1 = get_cached_file("vendor4_delta_angled_ratecard_p1.png", target_dir=dataset_dir)
-                    img_p2 = get_cached_file("vendor4_delta_angled_ratecard_p2.png", target_dir=dataset_dir)
-                    img_main = get_cached_file("vendor4_delta_angled_ratecard.png", target_dir=dataset_dir)
-                    
-                    with st.expander("📷 View Angled Rate Card Snapshots (2 Parts)"):
-                        if img_p1 and img_p2:
-                            c_img1, c_img2 = st.columns(2)
-                            with c_img1:
-                                st.image(img_p1, caption="Part 1: Cartons & Tapes", use_container_width=True)
-                            with c_img2:
-                                st.image(img_p2, caption="Part 2: Films & Specialty", use_container_width=True)
-                        elif img_main:
-                            st.image(img_main, caption="Vendor 4 Perspective Rate Card Image", use_container_width=True)
-            else:
-                oos_snippet = (
-                    item.proof.raw_snippet
-                    if item and item.proof and item.proof.raw_snippet
-                    else f"{selected_sku}: OUT OF STOCK / UNABLE TO QUOTE"
-                )
-                st.markdown(f"""
-                <div class="proof-box" style="border-left-color:#D9383A; background:#FFF5F5;">
-                    <div class="proof-title" style="color:#C53030;">
-                        <span>{v_resp.vendor_name}</span>
-                        <span style="background:#FED7D7; color:#C53030; font-size:0.7rem; padding:2px 6px; border-radius:4px; font-weight:700;">
-                            Unquoted / OOS
-                        </span>
-                    </div>
-                    <p style="font-size:0.8rem; color:#742A2A; margin:0.5rem 0;">
-                        Vendor explicitly omitted or marked this SKU as <b>OUT OF STOCK</b> in raw bid email.
-                    </p>
-                    <div class="proof-snippet" style="color:#9B2C2C; border-color:#FEB2B2;">
-                        {oos_snippet}
-                    </div>
-                </div>
-                """, unsafe_allow_html=True)
+def _render_vendor4_snapshot_expander(dataset_dir: str) -> None:
+    """Render expandable preview for Vendor 4 dual angled rate-card photos."""
+    img_p1 = get_cached_file("vendor4_delta_angled_ratecard_p1.png", target_dir=dataset_dir)
+    img_p2 = get_cached_file("vendor4_delta_angled_ratecard_p2.png", target_dir=dataset_dir)
+    img_main = get_cached_file("vendor4_delta_angled_ratecard.png", target_dir=dataset_dir)
+    with st.expander("View 2-Part Rate Card Photos"):
+        if img_p1 and img_p2:
+            c1, c2 = st.columns(2)
+            with c1:
+                st.image(img_p1, caption="Part 1", width="stretch")
+            with c2:
+                st.image(img_p2, caption="Part 2", width="stretch")
+        elif img_main:
+            st.image(img_main, caption="Vendor 4 Rate Card", width="stretch")
 
 
 def render_spend_charts(split_summary: SplitAwardSummary) -> None:
-    """Render interactive Plotly spend distribution charts for split-award allocation."""
+    """Render compact light-canvas Plotly charts for split-award spend and line counts.
+
+    Args:
+        split_summary: Optimization summary returned by SplitAwardOptimizer.
+    """
+    palette = ["#1C1C1E", "#4262FF", "#00B473", "#FFD02F", "#FF9999"]
     c1, c2 = st.columns(2)
 
     with c1:
         labels = list(split_summary.vendor_spend_distribution.keys())
         values = list(split_summary.vendor_spend_distribution.values())
+        short_labels = [lbl.split()[0] for lbl in labels]
 
         fig_spend = px.pie(
-            names=labels,
+            names=short_labels,
             values=values,
-            hole=0.45,
-            title="Awarded Spend Distribution by Vendor (₹)",
-            color_discrete_sequence=["#002B49", "#00A88F", "#185ABD", "#8E44AD", "#D97706"]
+            hole=0.52,
+            color_discrete_sequence=palette,
         )
-        fig_spend.update_traces(textinfo="percent+label", pull=[0.05]*len(labels))
-        fig_spend.update_layout(margin=dict(t=40, b=10, l=10, r=10), height=320)
-        st.plotly_chart(fig_spend, use_container_width=True)
+        fig_spend.update_traces(
+            textinfo="percent+label",
+            textfont_size=11,
+            hovertemplate="<b>%{label}</b><br>₹ %{value:,.2f}<br>%{percent}<extra></extra>",
+        )
+        fig_spend.update_layout(
+            title=dict(text="Spend Share by Vendor (₹)", font=dict(size=13, color="#1C1C1E"), x=0.02),
+            showlegend=False,
+            paper_bgcolor="#FFFFFF",
+            plot_bgcolor="#FFFFFF",
+            margin=dict(t=36, b=8, l=8, r=8),
+            height=265,
+        )
+        st.plotly_chart(fig_spend, width="stretch")
 
     with c2:
-        line_labels = list(split_summary.vendor_line_distribution.keys())
+        line_labels = [lbl.split()[0] for lbl in split_summary.vendor_line_distribution.keys()]
         line_vals = list(split_summary.vendor_line_distribution.values())
 
-        fig_lines = go.Figure(data=[
-            go.Bar(
-                x=line_labels,
-                y=line_vals,
-                text=line_vals,
-                textposition='auto',
-                marker_color=["#002B49", "#00A88F", "#185ABD", "#8E44AD", "#D97706"][:len(line_labels)]
-            )
-        ])
-        fig_lines.update_layout(
-            title="Number of SKUs Awarded (L1 Allocation)",
-            xaxis_title="Vendor",
-            yaxis_title="SKU Count",
-            margin=dict(t=40, b=10, l=10, r=10),
-            height=320
+        fig_lines = go.Figure(
+            data=[
+                go.Bar(
+                    x=line_labels,
+                    y=line_vals,
+                    text=line_vals,
+                    textposition="outside",
+                    marker_color=palette[: len(line_labels)],
+                    marker_line_width=0,
+                )
+            ]
         )
-        st.plotly_chart(fig_lines, use_container_width=True)
+        fig_lines.update_layout(
+            title=dict(text="SKUs Awarded (L1 Count)", font=dict(size=13, color="#1C1C1E"), x=0.02),
+            xaxis=dict(title="", showgrid=False, tickfont=dict(size=11, color="#555A6A")),
+            yaxis=dict(title="", showgrid=True, gridcolor="#EEF0F3", tickfont=dict(size=11, color="#6B6F7E")),
+            paper_bgcolor="#FFFFFF",
+            plot_bgcolor="#FFFFFF",
+            margin=dict(t=36, b=24, l=28, r=12),
+            height=265,
+        )
+        st.plotly_chart(fig_lines, width="stretch")

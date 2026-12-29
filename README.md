@@ -24,7 +24,12 @@ An enterprise B2B SaaS application for strategic procurement teams. Ingests unst
 3. **Line-Level Visual Proof & Deal Auditability**:
    - Ground truth inspection drawer displaying exact verbatim snippets, page numbers, row coordinates, AI confidence scores, and raw 2-part rate card photo previews.
 
-4. **AI-Powered Dataset Generation, Feedback & Web-UI-Only Ephemeral API Keys**:
+4. **Modular Light-Canvas UI & How-to-Use Popup Modal**:
+   - Follows the crisp light-canvas design system defined in [UI - DESIGN.md](file:///Users/akshaykumar/code/qgenerator/UI%20-%20DESIGN.md) (white canvas, `#1C1C1E` black-pill primary CTAs, restrained `#FFD02F` brand mark, `#4262FF` focus/link accents, pastel semantic chips, hairline borders).
+   - Compact layout with collapsed-by-default sidebar and **Dataset Studio** expander so KPIs and the 30-SKU comparison matrix appear immediately above the fold without wasted space.
+   - Built-in **How to Use** pop-up modal (`@st.dialog` in Streamlit, accessible overlay modal with `Esc`/backdrop close in the static web app) accessible from the header bar and sidebar.
+
+5. **AI-Powered Dataset Generation, Feedback & Web-UI-Only Ephemeral API Keys**:
    - Pluggable support for **OpenAI** (default: `gpt-6.2-sol`), **Google Gemini**, **OpenRouter**, and **Ollama** (Local).
    - Built-in model catalogs live in [settings.py](file:///Users/akshaykumar/code/qgenerator/src/config/settings.py), plus custom model string entry in the sidebar.
    - Selected provider and model power **fresh catalog generation**, **natural-language feedback mutation** (with Pydantic validation and deterministic category-scoped fallback), and **matrix interrogation**.
@@ -78,7 +83,12 @@ The repository is 100% Hostinger-compatible out of the box:
 ## 📁 Repository Structure
 ```
 qgenerator/
-├── app.py                     # Main Streamlit SaaS Application
+├── app.py                     # Slim Streamlit orchestrator
+├── index.html                 # Modular Hostinger SPA entrypoint
+├── assets/
+│   ├── styles.css             # Light-canvas design-system CSS (UI - DESIGN.md)
+│   ├── data.js                # Master 30-SKU catalog & generator
+│   └── app.js                 # SPA UI controller, modals & copilot
 ├── src/
 │   ├── config/settings.py     # App settings & dynamic multi-provider model loader
 │   ├── generator/packaging_generator.py # Master RFI & 5-Vendor Document Generator
@@ -91,8 +101,12 @@ qgenerator/
 │   ├── models/schemas.py        # Pydantic data schemas
 │   ├── tools/llm_client.py      # Unified LLM provider client (Gemini/OpenAI/OpenRouter/Ollama)
 │   └── ui/
-│       ├── styles.py            # Custom CSS & banner styling
-│       └── components.py        # File badges, proofs, KPI cards, charts
+│       ├── styles.py          # Light-canvas CSS tokens & header markup
+│       ├── sidebar.py         # Compact sidebar config (Pydantic SidebarConfig)
+│       ├── how_to_use.py      # @st.dialog How-to-Use popup modal
+│       ├── dataset_panel.py   # Collapsed-by-default Dataset Studio bar
+│       ├── components.py      # KPI strip, artifact cards, 3-col proofs, charts
+│       └── views.py           # Tab renderers (Matrix, Audit, Terms, Copilot)
 ├── tests/
 │   └── test_procurement_engine.py # Complete test suite
 ├── artifacts/

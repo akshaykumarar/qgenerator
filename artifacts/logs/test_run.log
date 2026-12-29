@@ -19,4 +19,4 @@ tests/test_procurement_engine.py::test_ai_generation_and_feedback_validation PAS
 tests/test_procurement_engine.py::test_comparison_matrix_and_optimization PASSED [ 90%]
 tests/test_procurement_engine.py::test_copilot_interrogation PASSED      [100%]
 
-============================== 11 passed in 5.32s ==============================
+============================== 11 passed in 3.91s ==============================

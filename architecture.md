@@ -69,8 +69,17 @@ The system supports pluggable LLM backends via [UnifiedProcurementLLM](file:///U
   - `vendor4_delta_angled_ratecard*.png` renders high-res TrueType cards (`p1`, `p2`) with word-wrapped full descriptions and stitches both into the composite `vendor4_delta_angled_ratecard.png`.
   - `vendor5_epsilon_global_raw_email.txt` uses configurable `usd_inr_rate`, real MOQ parsing, and real SKU UOMs on OOS lines.
 
-## 5. Hostinger Web Deployment Architecture
-- **Hostinger Standard Git Web Deployment**: Direct root entrypoints ([index.html](file:///Users/akshaykumar/code/qgenerator/index.html), [index.php](file:///Users/akshaykumar/code/qgenerator/index.php), [.htaccess](file:///Users/akshaykumar/code/qgenerator/.htaccess)) deliver a lightweight, responsive client-side interface with an interactive 30-SKU normalization matrix, split-award optimizer with live Chart.js visualizations, line-level proof inspection drawers, and client-side multi-provider AI copilot.
-- **Streamlit Local Runtime**: [app.py](file:///Users/akshaykumar/code/qgenerator/app.py) & [.streamlit/config.toml](file:///Users/akshaykumar/code/qgenerator/.streamlit/config.toml) provide local Python execution and interactive visualization.
+## 5. Hostinger Web Deployment & Modular UI Architecture
+- **Design System ([UI - DESIGN.md](file:///Users/akshaykumar/code/qgenerator/UI%20-%20DESIGN.md))**: Both the Streamlit and static web UIs share a crisp light-canvas system (`#FFFFFF` canvas, `#F7F8FA` surface, `#1C1C1E` black-pill primary CTAs, restrained `#FFD02F` brand mark, `#4262FF` focus/links, pastel semantic tags, hairline borders, compact zero-waste spacing).
+- **Modular Streamlit UI (`src/ui/`)**:
+  - `styles.py` — Design tokens, compact CSS, HTML-escaped header bar (retains `SLATE_CSS` alias).
+  - `sidebar.py` — Compact configuration sidebar returning Pydantic `SidebarConfig` (no stock photo).
+  - `how_to_use.py` — Native `@st.dialog` 4-step **How to Use** pop-up modal.
+  - `dataset_panel.py` — Collapsed-by-default Dataset Studio expander keeping KPIs and Matrix above the fold.
+  - `components.py` — Slim 4-card KPI strip, 3x2 compact artifact download grid, responsive 3-column proof cards, light-canvas Plotly charts.
+  - `views.py` — Single-responsibility tab view renderers (`Matrix`, `Audit`, `Commercial`, `Copilot`).
+  - `app.py` — Slim orchestrator (`initial_sidebar_state="collapsed"`), `.streamlit/config.toml` aligned to light theme.
+- **Modular Hostinger Static SPA**:
+  - `index.html` (semantic shell with accessible `guide-modal` and `audit-modal`), `assets/styles.css`, `assets/data.js` (`window.RFxData`), and `assets/app.js` (`window.RFxApp` with `escapeHtml()` XSS hardening and ephemeral key handling), served with [index.php](file:///Users/akshaykumar/code/qgenerator/index.php) and [.htaccess](file:///Users/akshaykumar/code/qgenerator/.htaccess) MIME rules.
 
 
