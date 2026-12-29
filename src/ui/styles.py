@@ -1,4 +1,4 @@
-"""Design system tokens, compact layout CSS, and header renderer.
+"""Design system tokens, responsive layout CSS, and header renderer.
 
 Follows the light-canvas design language defined in UI - DESIGN.md:
 - White canvas (#FFFFFF) and soft surface (#F7F8FA)
@@ -6,7 +6,7 @@ Follows the light-canvas design language defined in UI - DESIGN.md:
 - Restrained canary yellow (#FFD02F) brand mark and accent chips
 - Action blue (#4262FF) links and focus states
 - Pastel semantic accents (teal, coral, rose, yellow, lavender)
-- Hairline borders (#E0E2E8 / #EEF0F3) with tight, uncluttered spacing
+- Hairline borders (#E0E2E8 / #EEF0F3) with responsive, non-overlapping layout
 """
 import html
 
@@ -44,32 +44,49 @@ DESIGN_CSS = """
     --stone: #8E91A0;
 }
 
+*, *::before, *::after {
+    box-sizing: border-box;
+}
+
 html, body, [class*="css"] {
     font-family: 'Inter', 'Noto Sans', -apple-system, BlinkMacSystemFont, sans-serif;
     color: var(--ink);
 }
 
-/* Tighten outer layout to maximize usable workspace */
+/* Clear Streamlit's fixed top header cleanly without overlapping content */
+header[data-testid="stHeader"] {
+    background: rgba(255, 255, 255, 0.94);
+    backdrop-filter: blur(8px);
+    height: 2.75rem;
+}
+
+.stAppViewContainer .main .block-container,
 .block-container {
-    padding-top: 1.05rem !important;
-    padding-bottom: 1.75rem !important;
-    padding-left: 1.5rem !important;
-    padding-right: 1.5rem !important;
+    padding-top: 3.75rem !important;
+    padding-bottom: 2rem !important;
+    padding-left: clamp(0.75rem, 2vw, 1.5rem) !important;
+    padding-right: clamp(0.75rem, 2vw, 1.5rem) !important;
+    max-width: 100% !important;
+    overflow-x: hidden;
+}
+
+/* Prevent horizontal overflow inside Streamlit column items */
+[data-testid="stHorizontalBlock"] {
+    gap: 0.65rem !important;
+    align-items: stretch;
+}
+
+[data-testid="column"],
+[data-testid="stColumn"] {
+    min-width: 0 !important;
+}
+
+[data-testid="stElementContainer"] {
+    min-width: 0 !important;
     max-width: 100% !important;
 }
 
-/* Remove extra vertical gaps between Streamlit blocks */
-[data-testid="stVerticalBlock"] {
-    gap: 0.65rem !important;
-}
-
-/* Clean top chrome */
-header[data-testid="stHeader"] {
-    background: rgba(255, 255, 255, 0.92);
-    backdrop-filter: blur(8px);
-    height: 2.5rem;
-}
-
+/* Hide deploy chrome only */
 .stDeployButton,
 [data-testid="stToolbarActions"],
 [data-testid="manage-app-button"],
@@ -85,70 +102,80 @@ section[data-testid="stSidebar"] {
 }
 
 section[data-testid="stSidebar"] .block-container {
-    padding-top: 1rem !important;
+    padding-top: 1.25rem !important;
     padding-left: 1rem !important;
     padding-right: 1rem !important;
 }
 
-/* Compact Brand Header */
+/* Brand Top Header Bar (lives cleanly inside bordered Streamlit container) */
 .app-topbar {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 1rem;
-    padding: 0.7rem 1rem;
-    background: var(--canvas);
-    border: 1px solid var(--hairline);
-    border-radius: 14px;
-    min-height: 58px;
+    flex-wrap: wrap;
+    gap: 0.5rem 0.9rem;
+    padding: 0.1rem 0.1rem;
+    background: transparent;
+    border: none;
+    width: 100%;
 }
 
 .brand-group {
     display: flex;
     align-items: center;
-    gap: 0.75rem;
+    gap: 0.65rem;
     min-width: 0;
+    flex: 1 1 220px;
 }
 
 .brand-mark {
-    width: 36px;
-    height: 36px;
+    width: 34px;
+    height: 34px;
     border-radius: 10px;
     background: var(--brand-yellow);
     color: var(--primary);
     font-weight: 600;
-    font-size: 0.85rem;
+    font-size: 0.82rem;
     display: inline-flex;
     align-items: center;
     justify-content: center;
     letter-spacing: -0.03em;
-    flex-shrink: 0;
+    flex: 0 0 34px;
+}
+
+.brand-text {
+    min-width: 0;
+    flex: 1;
 }
 
 .brand-title {
-    font-size: 1.08rem;
-    font-weight: 600;
-    color: var(--ink-deep);
+    font-size: clamp(0.95rem, 1.3vw, 1.08rem) !important;
+    font-weight: 600 !important;
+    color: var(--ink-deep) !important;
     letter-spacing: -0.02em;
-    line-height: 1.2;
-    margin: 0;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    line-height: 1.25 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    white-space: normal;
+    overflow-wrap: break-word;
 }
 
 .brand-subtitle {
-    font-size: 0.76rem;
-    color: var(--steel);
-    margin: 0.1rem 0 0 0;
-    line-height: 1.25;
+    font-size: 0.74rem !important;
+    color: var(--steel) !important;
+    margin: 0.1rem 0 0 0 !important;
+    padding: 0 !important;
+    line-height: 1.3 !important;
+    white-space: normal;
+    overflow-wrap: break-word;
 }
 
 .topbar-meta {
     display: flex;
     align-items: center;
-    gap: 0.5rem;
-    flex-shrink: 0;
+    gap: 0.45rem;
+    flex-wrap: wrap;
+    max-width: 100%;
 }
 
 /* Status Pill */
@@ -156,12 +183,13 @@ section[data-testid="stSidebar"] .block-container {
     display: inline-flex;
     align-items: center;
     gap: 0.4rem;
-    padding: 0.3rem 0.75rem;
+    padding: 0.28rem 0.7rem;
     border-radius: 9999px;
-    font-size: 0.75rem;
+    font-size: 0.73rem;
     font-weight: 600;
     border: 1px solid var(--hairline);
-    white-space: nowrap;
+    max-width: 100%;
+    overflow-wrap: anywhere;
 }
 
 .status-pill.active {
@@ -186,29 +214,31 @@ section[data-testid="stSidebar"] .block-container {
 .status-pill.active .status-dot { background: var(--success); }
 .status-pill.local .status-dot { background: #C29600; }
 
-/* Slim KPI Strip */
+/* Responsive KPI Cards */
 .kpi-card {
     background: var(--canvas);
     border: 1px solid var(--hairline);
     border-radius: 12px;
-    padding: 0.7rem 0.9rem;
+    padding: 0.72rem 0.88rem;
     display: flex;
     flex-direction: column;
-    gap: 0.15rem;
-    height: 100%;
-    min-height: 82px;
-    justify-content: space-between;
+    gap: 0.2rem;
+    min-height: 84px;
+    width: 100%;
+    overflow: hidden;
+    margin-bottom: 0.35rem;
 }
 
 .kpi-head {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 0.5rem;
+    flex-wrap: wrap;
+    gap: 0.25rem 0.45rem;
 }
 
 .kpi-label {
-    font-size: 0.68rem;
+    font-size: 0.67rem;
     font-weight: 600;
     text-transform: uppercase;
     letter-spacing: 0.05em;
@@ -216,9 +246,9 @@ section[data-testid="stSidebar"] .block-container {
 }
 
 .kpi-chip {
-    font-size: 0.66rem;
+    font-size: 0.65rem;
     font-weight: 600;
-    padding: 0.12rem 0.5rem;
+    padding: 0.12rem 0.48rem;
     border-radius: 9999px;
     white-space: nowrap;
 }
@@ -229,11 +259,12 @@ section[data-testid="stSidebar"] .block-container {
 .kpi-chip.coral { background: var(--coral-light); color: var(--coral-dark); }
 
 .kpi-value {
-    font-size: 1.32rem;
+    font-size: clamp(1.12rem, 1.5vw, 1.34rem);
     font-weight: 600;
     color: var(--ink-deep);
     letter-spacing: -0.025em;
-    line-height: 1.2;
+    line-height: 1.25;
+    overflow-wrap: anywhere;
 }
 
 .kpi-value.accent { color: var(--moss-dark); }
@@ -241,24 +272,27 @@ section[data-testid="stSidebar"] .block-container {
 .kpi-sub {
     font-size: 0.73rem;
     color: var(--slate);
-    line-height: 1.25;
+    line-height: 1.3;
+    overflow-wrap: anywhere;
 }
 
-/* Artifact Cards (Compact) */
+/* Artifact Cards */
 .artifact-card {
     background: var(--surface-soft);
     border: 1px solid var(--hairline-soft);
     border-radius: 10px;
-    padding: 0.6rem 0.75rem;
-    margin-bottom: 0.35rem;
-    min-height: 76px;
+    padding: 0.7rem 0.8rem;
+    margin-bottom: 0.55rem;
+    width: 100%;
+    overflow: hidden;
 }
 
 .artifact-top {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 0.35rem;
+    flex-wrap: wrap;
+    gap: 0.25rem 0.4rem;
     margin-bottom: 0.2rem;
 }
 
@@ -266,9 +300,8 @@ section[data-testid="stSidebar"] .block-container {
     font-size: 0.8rem;
     font-weight: 600;
     color: var(--ink);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    min-width: 0;
+    overflow-wrap: anywhere;
 }
 
 .artifact-tag {
@@ -286,9 +319,10 @@ section[data-testid="stSidebar"] .block-container {
 .artifact-tag.email { background: var(--orange-light); color: #7D3E00; }
 
 .artifact-meta {
-    font-size: 0.7rem;
+    font-size: 0.71rem;
     color: var(--steel);
-    line-height: 1.3;
+    line-height: 1.35;
+    overflow-wrap: anywhere;
 }
 
 /* Proof Header & Cards */
@@ -296,12 +330,14 @@ section[data-testid="stSidebar"] .block-container {
     background: var(--surface);
     border: 1px solid var(--hairline);
     border-radius: 12px;
-    padding: 0.7rem 0.95rem;
+    padding: 0.7rem 0.9rem;
     display: flex;
     align-items: center;
     justify-content: space-between;
     flex-wrap: wrap;
-    gap: 0.5rem;
+    gap: 0.45rem 0.75rem;
+    margin-bottom: 0.45rem;
+    width: 100%;
 }
 
 .proof-sku {
@@ -319,8 +355,9 @@ section[data-testid="stSidebar"] .block-container {
     border: 1px solid var(--hairline);
     border-radius: 12px;
     padding: 0.75rem 0.85rem;
-    height: 100%;
-    margin-bottom: 0.5rem;
+    margin-bottom: 0.55rem;
+    width: 100%;
+    overflow: hidden;
 }
 
 .proof-card.oos {
@@ -332,8 +369,9 @@ section[data-testid="stSidebar"] .block-container {
     display: flex;
     align-items: flex-start;
     justify-content: space-between;
-    gap: 0.45rem;
-    margin-bottom: 0.4rem;
+    flex-wrap: wrap;
+    gap: 0.3rem 0.5rem;
+    margin-bottom: 0.35rem;
 }
 
 .proof-vendor {
@@ -341,25 +379,30 @@ section[data-testid="stSidebar"] .block-container {
     font-weight: 600;
     color: var(--ink-deep);
     line-height: 1.25;
+    min-width: 0;
+    overflow-wrap: anywhere;
 }
 
 .proof-rate {
-    font-size: 1.05rem;
+    font-size: 1.02rem;
     font-weight: 600;
     color: var(--ink);
     letter-spacing: -0.02em;
+    line-height: 1.3;
+    overflow-wrap: anywhere;
 }
 
 .proof-meta {
     font-size: 0.72rem;
     color: var(--steel);
     margin: 0.15rem 0 0.35rem 0;
+    overflow-wrap: anywhere;
 }
 
 .proof-snippet {
     font-family: 'JetBrains Mono', ui-monospace, monospace;
     font-size: 0.71rem;
-    line-height: 1.4;
+    line-height: 1.42;
     background: var(--surface);
     border: 1px solid var(--hairline-soft);
     border-radius: 8px;
@@ -372,7 +415,8 @@ section[data-testid="stSidebar"] .block-container {
 .proof-note {
     font-size: 0.71rem;
     color: var(--moss-dark);
-    line-height: 1.3;
+    line-height: 1.35;
+    overflow-wrap: anywhere;
 }
 
 /* Footnote Callout */
@@ -380,10 +424,12 @@ section[data-testid="stSidebar"] .block-container {
     background: var(--yellow-light);
     border: 1px solid #F0DC7B;
     border-radius: 12px;
-    padding: 0.65rem 0.9rem;
+    padding: 0.68rem 0.9rem;
     color: var(--yellow-dark);
     font-size: 0.82rem;
-    line-height: 1.4;
+    line-height: 1.45;
+    margin-bottom: 0.5rem;
+    overflow-wrap: anywhere;
 }
 
 /* How-to-Use Modal Cards */
@@ -391,17 +437,14 @@ section[data-testid="stSidebar"] .block-container {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 0.7rem;
-    margin: 0.5rem 0 0.75rem 0;
-}
-
-@media (max-width: 640px) {
-    .guide-grid { grid-template-columns: 1fr; }
+    margin: 0.6rem 0 0.8rem 0;
 }
 
 .guide-step {
     border-radius: 16px;
     padding: 0.85rem 0.95rem;
     border: 1px solid transparent;
+    min-width: 0;
 }
 
 .guide-step.yellow   { background: var(--yellow-light); border-color: #F2DF86; }
@@ -417,7 +460,7 @@ section[data-testid="stSidebar"] .block-container {
     text-transform: uppercase;
     padding: 0.14rem 0.5rem;
     border-radius: 9999px;
-    background: rgba(255, 255, 255, 0.72);
+    background: rgba(255, 255, 255, 0.75);
     color: var(--ink);
     margin-bottom: 0.35rem;
 }
@@ -432,7 +475,7 @@ section[data-testid="stSidebar"] .block-container {
 .guide-step p {
     margin: 0;
     font-size: 0.78rem;
-    line-height: 1.4;
+    line-height: 1.42;
     color: var(--charcoal);
 }
 
@@ -444,30 +487,41 @@ section[data-testid="stSidebar"] .block-container {
     font-size: 0.77rem;
     color: var(--slate);
     line-height: 1.45;
+    margin-bottom: 0.6rem;
 }
 
-/* Pill Tabs matching UI - DESIGN.md */
+/* Pill Tabs with safe wrapping and zero overflow arrow/highlight artifacts */
+.stTabs {
+    margin-top: 0.65rem !important;
+}
+
 .stTabs [data-baseweb="tab-list"] {
-    gap: 0.45rem;
-    border-bottom: 1px solid var(--hairline-soft);
-    padding-bottom: 0.45rem;
-    flex-wrap: wrap;
+    gap: 0.5rem !important;
+    row-gap: 0.5rem !important;
+    border-bottom: 1px solid var(--hairline-soft) !important;
+    padding-bottom: 0.55rem !important;
+    margin-bottom: 0.45rem !important;
+    flex-wrap: wrap !important;
+    overflow: visible !important;
 }
 
 .stTabs [data-baseweb="tab"] {
-    height: 36px;
-    padding: 0 0.95rem;
+    height: auto !important;
+    min-height: 36px;
+    padding: 0.42rem 1rem !important;
+    margin: 0 !important;
     border-radius: 9999px !important;
-    background: var(--canvas);
+    background: var(--canvas) !important;
     border: 1px solid var(--hairline) !important;
-    color: var(--slate);
-    font-size: 0.82rem;
-    font-weight: 500;
+    color: var(--slate) !important;
+    font-size: 0.82rem !important;
+    font-weight: 500 !important;
+    white-space: nowrap !important;
 }
 
 .stTabs [data-baseweb="tab"]:hover {
     border-color: var(--hairline-strong) !important;
-    color: var(--ink);
+    color: var(--ink) !important;
 }
 
 .stTabs [aria-selected="true"] {
@@ -476,7 +530,16 @@ section[data-testid="stSidebar"] .block-container {
     border-color: var(--primary) !important;
 }
 
-.stTabs [data-baseweb="tab-highlight"] {
+.stTabs [data-baseweb="tab-highlight"],
+.stTabs [data-baseweb="tab-border"] {
+    display: none !important;
+    height: 0 !important;
+    opacity: 0 !important;
+}
+
+/* Hide overflow scroll chevrons when tabs wrap cleanly */
+.stTabs button[aria-label*="scroll" i],
+.stTabs [data-testid="stTabBarScrollButton"] {
     display: none !important;
 }
 
@@ -486,11 +549,14 @@ section[data-testid="stSidebar"] .block-container {
     border-radius: 9999px !important;
     font-size: 0.8rem !important;
     font-weight: 500 !important;
-    padding: 0.38rem 0.9rem !important;
+    padding: 0.42rem 0.85rem !important;
     min-height: 36px !important;
+    height: auto !important;
+    line-height: 1.25 !important;
     border: 1px solid var(--hairline-strong) !important;
     background: var(--canvas) !important;
     color: var(--ink) !important;
+    white-space: normal !important;
     transition: background-color 150ms ease, border-color 150ms ease;
 }
 
@@ -518,6 +584,7 @@ section[data-testid="stSidebar"] .block-container {
     background: var(--surface-soft);
     border: 1px solid var(--hairline) !important;
     border-radius: 12px !important;
+    overflow: hidden;
 }
 
 [data-testid="stExpander"] summary {
@@ -525,6 +592,7 @@ section[data-testid="stSidebar"] .block-container {
     font-size: 0.84rem !important;
     font-weight: 600 !important;
     color: var(--ink) !important;
+    line-height: 1.35 !important;
 }
 
 /* Inputs */
@@ -545,6 +613,7 @@ div[data-baseweb="select"] > div:focus-within {
     border: 1px solid var(--hairline);
     border-radius: 10px;
     overflow: hidden;
+    max-width: 100%;
 }
 
 /* Sidebar section headings */
@@ -575,17 +644,18 @@ div[data-baseweb="select"] > div:focus-within {
     text-transform: uppercase;
     letter-spacing: 0.05em;
     color: var(--steel);
-    margin: 0.4rem 0 0.25rem 0;
+    margin: 0.5rem 0 0.25rem 0;
 }
 
 .sidebar-note {
-    font-size: 0.71rem;
+    font-size: 0.72rem;
     color: var(--slate);
     background: var(--canvas);
     border: 1px solid var(--hairline-soft);
     border-radius: 8px;
     padding: 0.45rem 0.6rem;
     line-height: 1.35;
+    overflow-wrap: anywhere;
 }
 
 /* Compact Inline Meta Text */
@@ -593,11 +663,11 @@ div[data-baseweb="select"] > div:focus-within {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 0.65rem;
+    gap: 0.45rem 0.65rem;
     background: var(--surface);
     border: 1px solid var(--hairline-soft);
     border-radius: 10px;
-    padding: 0.55rem 0.8rem;
+    padding: 0.52rem 0.8rem;
     font-size: 0.82rem;
     color: var(--charcoal);
 }
@@ -609,6 +679,44 @@ div[data-baseweb="select"] > div:focus-within {
     border-radius: 9999px;
     background: var(--teal-light);
     color: var(--moss-dark);
+}
+
+/* Responsive Breakpoints — eliminate horizontal squishing & overlap */
+@media (max-width: 1024px) {
+    [data-testid="stHorizontalBlock"] {
+        flex-wrap: wrap !important;
+    }
+    [data-testid="stHorizontalBlock"] > [data-testid="column"],
+    [data-testid="stHorizontalBlock"] > [data-testid="stColumn"] {
+        flex: 1 1 calc(50% - 0.5rem) !important;
+        min-width: 220px !important;
+        width: auto !important;
+    }
+}
+
+@media (max-width: 640px) {
+    .block-container {
+        padding-top: 3.5rem !important;
+    }
+    [data-testid="stHorizontalBlock"] > [data-testid="column"],
+    [data-testid="stHorizontalBlock"] > [data-testid="stColumn"] {
+        flex: 1 1 100% !important;
+        min-width: 100% !important;
+    }
+    .guide-grid {
+        grid-template-columns: 1fr;
+    }
+    .brand-group {
+        align-items: flex-start;
+        flex: 1 1 100%;
+    }
+    .topbar-meta {
+        width: 100%;
+    }
+    .stTabs [data-baseweb="tab"] {
+        padding: 0.36rem 0.78rem !important;
+        font-size: 0.78rem !important;
+    }
 }
 </style>
 """
@@ -635,8 +743,8 @@ def get_header_html(model_name: str, api_active: bool) -> str:
     <div class="app-topbar">
         <div class="brand-group">
             <span class="brand-mark">RFx</span>
-            <div style="min-width:0;">
-                <h1 class="brand-title">RFx Normalization &amp; Interrogation</h1>
+            <div class="brand-text">
+                <div class="brand-title">RFx Normalization &amp; Interrogation</div>
                 <p class="brand-subtitle">30-SKU Packaging Portfolio (50–500 Units) &bull; 5 Multimodal Vendor Bids Normalized to INR</p>
             </div>
         </div>

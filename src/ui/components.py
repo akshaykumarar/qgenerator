@@ -376,17 +376,19 @@ def render_spend_charts(split_summary: SplitAwardSummary) -> None:
             color_discrete_sequence=palette,
         )
         fig_spend.update_traces(
-            textinfo="percent+label",
+            textinfo="percent",
+            textposition="inside",
             textfont_size=11,
             hovertemplate="<b>%{label}</b><br>₹ %{value:,.2f}<br>%{percent}<extra></extra>",
         )
         fig_spend.update_layout(
             title=dict(text="Spend Share by Vendor (₹)", font=dict(size=13, color="#1C1C1E"), x=0.02),
-            showlegend=False,
+            showlegend=True,
+            legend=dict(orientation="h", yanchor="top", y=-0.06, xanchor="center", x=0.5, font=dict(size=11)),
             paper_bgcolor="#FFFFFF",
             plot_bgcolor="#FFFFFF",
-            margin=dict(t=36, b=8, l=8, r=8),
-            height=265,
+            margin=dict(t=38, b=42, l=12, r=12),
+            height=295,
         )
         st.plotly_chart(fig_spend, width="stretch")
 
@@ -401,6 +403,7 @@ def render_spend_charts(split_summary: SplitAwardSummary) -> None:
                     y=line_vals,
                     text=line_vals,
                     textposition="outside",
+                    cliponaxis=False,
                     marker_color=palette[: len(line_labels)],
                     marker_line_width=0,
                 )
@@ -408,11 +411,11 @@ def render_spend_charts(split_summary: SplitAwardSummary) -> None:
         )
         fig_lines.update_layout(
             title=dict(text="SKUs Awarded (L1 Count)", font=dict(size=13, color="#1C1C1E"), x=0.02),
-            xaxis=dict(title="", showgrid=False, tickfont=dict(size=11, color="#555A6A")),
-            yaxis=dict(title="", showgrid=True, gridcolor="#EEF0F3", tickfont=dict(size=11, color="#6B6F7E")),
+            xaxis=dict(title="", showgrid=False, automargin=True, tickfont=dict(size=11, color="#555A6A")),
+            yaxis=dict(title="", showgrid=True, gridcolor="#EEF0F3", automargin=True, tickfont=dict(size=11, color="#6B6F7E")),
             paper_bgcolor="#FFFFFF",
             plot_bgcolor="#FFFFFF",
-            margin=dict(t=36, b=24, l=28, r=12),
-            height=265,
+            margin=dict(t=38, b=36, l=32, r=16),
+            height=295,
         )
         st.plotly_chart(fig_lines, width="stretch")

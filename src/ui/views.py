@@ -26,7 +26,7 @@ def render_matrix_tab(
         active_skus: Current SKU catalog definitions.
     """
     categories = ["All Categories"] + sorted({s["category"] for s in active_skus})
-    c_cat, c_search, c_count, c_export = st.columns([1.4, 2.2, 0.9, 1.1])
+    c_cat, c_search, c_count, c_export = st.columns([1.4, 2.2, 1.0, 1.2])
 
     with c_cat:
         selected_cat = st.selectbox(
@@ -217,7 +217,7 @@ def render_copilot_tab(
                 "Analyze Vendor 5's USD currency quote and unquoted missing lines."
             )
 
-    q_col, btn_col = st.columns([4.5, 1])
+    q_col, btn_col = st.columns([3.6, 1.2])
     with q_col:
         user_query = st.text_input(
             "Ask Copilot",

@@ -78,8 +78,9 @@ The system supports pluggable LLM backends via [UnifiedProcurementLLM](file:///U
   - `dataset_panel.py` — Collapsed-by-default Dataset Studio expander keeping KPIs and Matrix above the fold.
   - `components.py` — Slim 4-card KPI strip, 3x2 compact artifact download grid, responsive 3-column proof cards, light-canvas Plotly charts.
   - `views.py` — Single-responsibility tab view renderers (`Matrix`, `Audit`, `Commercial`, `Copilot`).
-  - `app.py` — Slim orchestrator (`initial_sidebar_state="collapsed"`), `.streamlit/config.toml` aligned to light theme.
+  - `app.py` — Slim orchestrator (`initial_sidebar_state="collapsed"`, unified bordered topbar card), `.streamlit/config.toml` aligned to light theme.
+  - Responsive layout rules across `1024px` (2-up) and `640px` (1-up) breakpoints with safe tab wrapping (BaseWeb overflow chevrons/highlight bar hidden), `padding-top: 3.75rem` clearing Streamlit's fixed chrome, and bottom-legend Plotly charts.
 - **Modular Hostinger Static SPA**:
-  - `index.html` (semantic shell with accessible `guide-modal` and `audit-modal`), `assets/styles.css`, `assets/data.js` (`window.RFxData`), and `assets/app.js` (`window.RFxApp` with `escapeHtml()` XSS hardening and ephemeral key handling), served with [index.php](file:///Users/akshaykumar/code/qgenerator/index.php) and [.htaccess](file:///Users/akshaykumar/code/qgenerator/.htaccess) MIME rules.
+  - `index.html` (semantic shell with accessible `guide-modal` and `audit-modal`), `assets/styles.css` (responsive breakpoints, non-sticky mobile topbar, horizontally scrollable `min-width: 880px` matrix), `assets/data.js` (`window.RFxData`), and `assets/app.js` (`window.RFxApp` with `escapeHtml()` XSS hardening, instant 360° Chart.js rendering, and ephemeral key handling), served with [index.php](file:///Users/akshaykumar/code/qgenerator/index.php) and [.htaccess](file:///Users/akshaykumar/code/qgenerator/.htaccess) MIME rules.
 
 

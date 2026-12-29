@@ -100,16 +100,17 @@ def main() -> None:
         model=config.model,
     )
 
-    # Compact top bar + How to Use popup trigger
-    h_col, guide_col = st.columns([6.0, 1.0], vertical_alignment="center")
-    with h_col:
-        st.markdown(
-            get_header_html(f"{config.provider.upper()}: {config.model}", llm_client.is_available),
-            unsafe_allow_html=True,
-        )
-    with guide_col:
-        if st.button("? How to Use", key="header_how_to_use", width="stretch"):
-            show_how_to_use_modal()
+    # Unified top bar container keeping title, status pill, and Help button inside one card
+    with st.container(border=True):
+        h_col, guide_col = st.columns([4.4, 1.2], vertical_alignment="center")
+        with h_col:
+            st.markdown(
+                get_header_html(f"{config.provider.upper()}: {config.model}", llm_client.is_available),
+                unsafe_allow_html=True,
+            )
+        with guide_col:
+            if st.button("? How to Use", key="header_how_to_use", width="stretch"):
+                show_how_to_use_modal()
 
     # Collapsed-by-default Dataset Studio so KPIs + Matrix appear above the fold
     render_dataset_studio(

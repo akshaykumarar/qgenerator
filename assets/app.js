@@ -195,14 +195,16 @@ window.RFxApp = (function () {
       options: {
         responsive: true,
         maintainAspectRatio: false,
+        animation: false,
         cutout: "58%",
         plugins: {
           legend: {
-            position: "right",
+            position: "bottom",
             labels: {
               color: "#555A6A",
               font: { family: "Inter", size: 12 },
-              boxWidth: 12
+              boxWidth: 12,
+              padding: 12
             }
           }
         }
