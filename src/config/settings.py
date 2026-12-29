@@ -13,9 +13,9 @@ class AppSettings(BaseSettings):
         extra="ignore"
     )
 
-    # Provider Selection: 'gemini' | 'openai' | 'openrouter' | 'ollama'
-    llm_provider: str = Field(default="gemini", description="Active LLM Provider")
-    ai_model: str = Field(default="gemini-2.5-flash", description="Active AI Model identifier")
+    # Provider Selection: 'openai' | 'gemini' | 'openrouter' | 'ollama'
+    llm_provider: str = Field(default="openai", description="Active LLM Provider")
+    ai_model: str = Field(default="gpt-6.2-sol", description="Active AI Model identifier")
 
     # Dynamic Model Catalogs (configured via environment or .env)
     gemini_models: str = Field(
@@ -23,7 +23,7 @@ class AppSettings(BaseSettings):
         description="Comma-separated Gemini model identifiers"
     )
     openai_models: str = Field(
-        default="gpt-4o,gpt-4o-mini,o3-mini,gpt-4-turbo",
+        default="gpt-6.2-sol,gpt-6.1-sol,gpt-6-sol,gpt-5.6-sol,gpt-6.3-astra,gpt-6.1-terra,gpt-6-luna,gpt-4o,gpt-4o-mini",
         description="Comma-separated OpenAI model identifiers"
     )
     openrouter_models: str = Field(

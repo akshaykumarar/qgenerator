@@ -57,14 +57,17 @@ flowchart TD
 - `RFxComparisonRow`: Matrix row comparing all 5 vendors side-by-side with L1 lowest rate badge and price spread.
 - `SplitAwardSummary`: Sourcing optimization recommendation with vendor spend and line allocation distributions.
 
-## 4. Multi-Provider LLM Interrogation Architecture
+## 4. Multi-Provider LLM Generation & Ephemeral Key Architecture
 The system supports pluggable LLM backends via [UnifiedProcurementLLM](file:///Users/akshaykumar/code/qgenerator/src/tools/llm_client.py):
-- **Google Gemini**: Dynamic model list loaded from configuration (`GEMINI_MODELS` / `AI_MODEL`).
-- **OpenAI**: Dynamic model list loaded from configuration (`OPENAI_MODELS` / `AI_MODEL`).
-- **OpenRouter**: Dynamic model list loaded from configuration (`OPENROUTER_MODELS` / `AI_MODEL`).
-- **Ollama**: Dynamic model list loaded from configuration (`OLLAMA_MODELS` / `AI_MODEL`) via OpenAI-compatible endpoint.
-- **Custom Model String Input**: Supported dynamically without hardcoded enum restrictions.
-- **Offline Fallback**: High-speed deterministic rule-based procurement advisor when running without active API credentials.
+- **Default Provider & Model**: `openai` / `gpt-6.2-sol` (reasoning-tier Sol/Astra models omit explicit `temperature` in Chat Completions calls).
+- **Google Gemini / OpenAI / OpenRouter / Ollama**: Dynamic model lists loaded from configuration (`GEMINI_MODELS`, `OPENAI_MODELS`, `OPENROUTER_MODELS`, `OLLAMA_MODELS`, `AI_MODEL`) plus free-form custom model input strings.
+- **AI Data Generation & Feedback**: `generate_catalog_with_ai()` and `apply_feedback_with_ai()` validate structured JSON outputs via Pydantic (`GeneratedCatalogResponse`) before feeding the document generators, with deterministic fallback when offline or on error.
+- **Strict Ephemeral API Key Isolation**: `app.py` initializes key inputs empty (`value=""`) and passes `allow_env_fallback=False`, ensuring API keys are never loaded from `.env`, never written to disk/cache/URLs/browser storage, and reset on every browser refresh.
+- **Document Rendering Quality**:
+  - `rfi_baseline_specification.xlsx` stores baseline rates as numeric floats (`#,##0.00`) and supports round-trip loading via `load_skus_from_rfi_excel()`.
+  - `vendor2_beta_box_clean_table.pdf` uses ASCII `INR` labels (avoiding Helvetica missing `₹` glyphs) and ReportLab `Paragraph` cells (zero mid-word truncation).
+  - `vendor4_delta_angled_ratecard*.png` renders high-res TrueType cards (`p1`, `p2`) with word-wrapped full descriptions and stitches both into the composite `vendor4_delta_angled_ratecard.png`.
+  - `vendor5_epsilon_global_raw_email.txt` uses configurable `usd_inr_rate`, real MOQ parsing, and real SKU UOMs on OOS lines.
 
 ## 5. Hostinger Web Deployment Architecture
 - **Hostinger Standard Git Web Deployment**: Direct root entrypoints ([index.html](file:///Users/akshaykumar/code/qgenerator/index.html), [index.php](file:///Users/akshaykumar/code/qgenerator/index.php), [.htaccess](file:///Users/akshaykumar/code/qgenerator/.htaccess)) deliver a lightweight, responsive client-side interface with an interactive 30-SKU normalization matrix, split-award optimizer with live Chart.js visualizations, line-level proof inspection drawers, and client-side multi-provider AI copilot.

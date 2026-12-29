@@ -267,7 +267,7 @@ def get_header_html(model_name: str, api_active: bool) -> str:
     <div class="portal-header">
         <div>
             <h1 class="portal-title">Autonomous RFx Normalization & Interrogation Engine</h1>
-            <p class="portal-subtitle">Enterprise Strategic Procurement Copilot | Multi-Vendor Packaging SKU Intelligence (₹4.2 Cr Portfolio)</p>
+            <p class="portal-subtitle">Enterprise Strategic Procurement Copilot | Multi-Vendor Packaging SKU Intelligence (50–500 Unit RFx Portfolio)</p>
         </div>
         <div>
             <span class="{badge_class}">

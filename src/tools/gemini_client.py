@@ -12,17 +12,21 @@ from src.models.schemas import CopilotQueryResponse
 class GeminiProcurementClient:
     """Client for interacting with Google Gemini API."""
 
-    def __init__(self, api_key: Optional[str] = None, model: Optional[str] = None):
-        """Initialize the Gemini client dynamically from configuration."""
+    def __init__(
+        self,
+        api_key: Optional[str] = None,
+        model: Optional[str] = None,
+        allow_env_fallback: bool = False,
+    ):
+        """Initialize the Gemini client without leaking env keys when api_key is explicitly passed."""
         settings = get_settings()
-        self.api_key = api_key or settings.gemini_api_key or os.getenv("GEMINI_API_KEY", "")
+        use_env = allow_env_fallback and (api_key is None)
+        provided_key = (api_key or "").strip()
+        self.api_key = provided_key or (settings.gemini_api_key or os.getenv("GEMINI_API_KEY", "") if use_env else "")
         self.model_name = model or settings.ai_model
         self._client: Optional[genai.Client] = None
         if self.api_key:
-            try:
-                self._client = genai.Client(api_key=self.api_key)
-            except Exception:
-                self._client = None
+            self._client = genai.Client(api_key=self.api_key)
 
     @property
     def is_available(self) -> bool:

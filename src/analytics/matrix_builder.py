@@ -78,13 +78,12 @@ class ComparisonMatrixBuilder:
     @staticmethod
     def calculate_deal_totals(
         matrix: List[RFxComparisonRow],
-        vendor_responses: Dict[str, VendorBidResponse]
+        vendor_responses: Dict[str, VendorBidResponse],
+        usd_inr_rate: float = 84.0,
     ) -> Dict[str, Any]:
-        """
-        Calculate macro deal metrics, baseline ₹4 Crore deal value, single vendor totals,
-        and optimal L1 split savings.
-        """
+        """Calculate portfolio metrics, single-vendor landed totals, and optimal L1 split savings."""
         total_baseline = sum(r.baseline_rate * r.annual_volume for r in matrix)
+        total_units = sum(r.annual_volume for r in matrix)
         total_optimal_l1 = 0.0
         vendor_single_totals: Dict[str, float] = {v_id: 0.0 for v_id in vendor_responses}
         vendor_coverage: Dict[str, int] = {v_id: 0 for v_id in vendor_responses}
@@ -102,15 +101,25 @@ class ComparisonMatrixBuilder:
                     # If unquoted, penalize with baseline + 10% for single-vendor comparison
                     vendor_single_totals[v_id] += r.baseline_rate * 1.10 * vol
 
-        # Factor in footnote discounts
-        # Vendor 2 has 5% volume discount if total units > 5000 (annual units > 1M, easily qualifies)
+        # Vendor 2 footnote: 5% volume discount if total order quantity exceeds 1,500 units/kg/metres
+        vendor2_discount_inr = 0.0
         if "vendor_2" in vendor_responses and vendor_responses["vendor_2"].commercial_terms.discount_percentage > 0:
-            disc = vendor_responses["vendor_2"].commercial_terms.discount_percentage / 100.0
-            vendor_single_totals["vendor_2"] = round(vendor_single_totals["vendor_2"] * (1 - disc), 2)
+            if total_units > 1500:
+                disc = vendor_responses["vendor_2"].commercial_terms.discount_percentage / 100.0
+                vendor2_discount_inr = round(vendor_single_totals["vendor_2"] * disc, 2)
+                vendor_single_totals["vendor_2"] = round(vendor_single_totals["vendor_2"] - vendor2_discount_inr, 2)
 
-        # Vendor 3 has 3% freight extra
+        # Vendor 3 freight extra (~3%)
         if "vendor_3" in vendor_responses:
             vendor_single_totals["vendor_3"] = round(vendor_single_totals["vendor_3"] * 1.03, 2)
+
+        # Vendor 4 freight extra (2%)
+        if "vendor_4" in vendor_responses:
+            vendor_single_totals["vendor_4"] = round(vendor_single_totals["vendor_4"] * 1.02, 2)
+
+        # Vendor 5 flat ocean freight ($350)
+        if "vendor_5" in vendor_responses:
+            vendor_single_totals["vendor_5"] = round(vendor_single_totals["vendor_5"] + (350.0 * usd_inr_rate), 2)
 
         total_savings = total_baseline - total_optimal_l1
         savings_pct = (total_savings / total_baseline * 100) if total_baseline > 0 else 0.0
@@ -120,6 +129,8 @@ class ComparisonMatrixBuilder:
             "total_optimal_l1_inr": round(total_optimal_l1, 2),
             "total_savings_inr": round(total_savings, 2),
             "total_savings_pct": round(savings_pct, 2),
+            "total_units": total_units,
+            "vendor2_discount_inr": vendor2_discount_inr,
             "vendor_single_totals": vendor_single_totals,
             "vendor_coverage": vendor_coverage,
         }

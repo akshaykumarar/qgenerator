@@ -62,6 +62,7 @@ class VendorBidResponse(BaseModel):
     currency: str = Field(default="INR", description="Document currency")
     commercial_terms: CommercialTerms = Field(default_factory=CommercialTerms)
     line_items: Dict[str, VendorLineItem] = Field(default_factory=dict, description="Keyed by SKU Code")
+    extra_items: List[str] = Field(default_factory=list, description="Unrequested extra items or alternate tier rows")
     parsing_status: str = Field(default="Success", description="Status (Success, Warning, Error)")
     extraction_time_ms: float = Field(default=0.0, description="Processing duration in milliseconds")
 
@@ -117,3 +118,20 @@ class CopilotQueryResponse(BaseModel):
     highlighted_skus: List[str] = Field(default_factory=list)
     suggested_followups: List[str] = Field(default_factory=list)
     simulation_data: Optional[Dict] = None
+
+
+class GeneratedSKUItem(BaseModel):
+    """Validated SKU record produced by AI or deterministic dataset generators."""
+    code: str = Field(description="Unique SKU identifier (e.g. PKG-001)")
+    name: str = Field(min_length=3, description="Full descriptive item specification")
+    uom: str = Field(description="Standard UOM: Piece, Kg, Metre, Roll, Pack, or Set")
+    base_rate: float = Field(gt=0, description="Baseline unit rate in INR")
+    category: str = Field(min_length=2, description="SKU category")
+    annual_volume: int = Field(ge=50, le=500, description="Target BOQ volume between 50 and 500")
+
+
+class GeneratedCatalogResponse(BaseModel):
+    """Validated AI-generated catalog and optional vendor company names."""
+    skus: List[GeneratedSKUItem] = Field(min_length=1)
+    vendor_names: Optional[Dict[str, str]] = Field(default=None, description="Optional vendor_1..vendor_5 display names")
+    generation_summary: Optional[str] = Field(default=None, description="Brief note describing what AI generated or modified")

@@ -15,12 +15,21 @@ The Intelligent Procurement Assistant is an enterprise B2B SaaS web application 
 - **Matrix Builder & Split-Award Optimizer**: [src/analytics/matrix_builder.py](file:///Users/akshaykumar/code/qgenerator/src/analytics/matrix_builder.py), [src/analytics/optimizer.py](file:///Users/akshaykumar/code/qgenerator/src/analytics/optimizer.py)
 - **UI Design System & Visual Proof Components**: [src/ui/styles.py](file:///Users/akshaykumar/code/qgenerator/src/ui/styles.py), [src/ui/components.py](file:///Users/akshaykumar/code/qgenerator/src/ui/components.py)
 
-## Dynamic Config-Driven Multi-Provider Support
-1. **Google Gemini**: Configured dynamically via `GEMINI_MODELS` in `.env` (defaults: `gemini-2.5-flash`, `gemini-2.5-pro`, `gemini-1.5-pro`)
-2. **OpenAI**: Configured dynamically via `OPENAI_MODELS` in `.env` (defaults: `gpt-4o`, `gpt-4o-mini`, `o3-mini`, `gpt-4-turbo`)
+## Dynamic Config-Driven Multi-Provider Support & Security
+1. **OpenAI (Default)**: Default provider `openai` and default model `gpt-6.2-sol`. Configured dynamically via `OPENAI_MODELS` in `.env` (defaults: `gpt-6.2-sol`, `gpt-6.1-sol`, `gpt-6-sol`, `gpt-5.6-sol`, `gpt-6.3-astra`, `gpt-6.1-terra`, `gpt-6-luna`, `gpt-4o`, `gpt-4o-mini`). Reasoning-tier models (`-sol`, `-astra`, `o1`, `o3`, `o4`) omit explicit `temperature`.
+2. **Google Gemini**: Configured dynamically via `GEMINI_MODELS` in `.env` (defaults: `gemini-2.5-flash`, `gemini-2.5-pro`, `gemini-1.5-pro`)
 3. **OpenRouter**: Configured dynamically via `OPENROUTER_MODELS` in `.env` (defaults: `anthropic/claude-3.5-sonnet`, `deepseek/deepseek-r1`, `meta-llama/llama-3.3-70b-instruct`)
 4. **Ollama (Local)**: Configured dynamically via `OLLAMA_MODELS` in `.env` (defaults: `llama3.2`, `mistral`, `qwen2.5:7b`, `deepseek-r1:8b`) via `http://localhost:11434/v1`
 5. **Custom Model Input**: Fully supported in both `.env` (`AI_MODEL=any-custom-id`) and UI free-form input mode.
+6. **AI Data Generation & Feedback**: `UnifiedProcurementLLM.generate_catalog_with_ai()` and `apply_feedback_with_ai()` drive catalog creation and feedback mutation using Pydantic validation (`GeneratedCatalogResponse`), falling back cleanly to deterministic generation/category-scoped feedback.
+7. **Ephemeral API Keys**: UI API key fields always start empty (`value=""`) and pass `allow_env_fallback=False`. Keys are never read from `.env` by the UI, never saved anywhere, and are lost on every page refresh.
+
+## Recent Fixes & Current State (Python 3.12.16 `.venv`)
+- Rebuilt broken Python 3.14 `.venv` using Python 3.12.16 and reinstalled `requirements.txt`.
+- Fixed `vendor2_beta_box_clean_table.pdf` missing `₹` glyph (`■`) by switching to `INR` and wrapped descriptions via ReportLab `Paragraph`.
+- Upgraded `vendor4_delta_angled_ratecard*.png` to high-res TrueType rendering with zero truncation, accurate part labels, stitched composite image, and rendered-metadata alignment in `parse_vendor4_photo()`.
+- Fixed numeric Excel baseline formatting + `load_skus_from_rfi_excel()` round-trip, Vendor 1 BOQ variance & duplicate tier tracking, Vendor 3 `PKG-SUP-01` separation into `extra_items`, Vendor 5 dynamic `usd_inr_rate` / MOQ / OOS UOMs, and removed stale `₹4.2 Cr` / `>5,000 units` / `PKG-003` hardcoded strings across UI, analytics, and copilot.
+- All 10 automated tests pass in [tests/test_procurement_engine.py](file:///Users/akshaykumar/code/qgenerator/tests/test_procurement_engine.py).
 
 ## Testing & Validation
 All unit and integration tests are in [tests/test_procurement_engine.py](file:///Users/akshaykumar/code/qgenerator/tests/test_procurement_engine.py), logged in [artifacts/logs/test_run.log](file:///Users/akshaykumar/code/qgenerator/artifacts/logs/test_run.log).

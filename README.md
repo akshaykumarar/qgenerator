@@ -24,10 +24,11 @@ An enterprise B2B SaaS application for strategic procurement teams. Ingests unst
 3. **Line-Level Visual Proof & Deal Auditability**:
    - Ground truth inspection drawer displaying exact verbatim snippets, page numbers, row coordinates, AI confidence scores, and raw 2-part rate card photo previews.
 
-4. **Config-Driven Multi-Provider AI Sourcing Copilot**:
+4. **AI-Powered Dataset Generation, Feedback & Ephemeral API Key Security**:
    - Pluggable support for **Google Gemini**, **OpenAI**, **OpenRouter**, and **Ollama** (Local).
    - Models are dynamically configured via `.env` options (`GEMINI_MODELS`, `OPENAI_MODELS`, `OPENROUTER_MODELS`, `OLLAMA_MODELS`, `AI_MODEL`) or custom model input strings without hardcoding.
-   - Natural language negotiation questions, split-award scenario simulations, and deal savings calculations.
+   - Selected provider and model power **fresh catalog generation**, **natural-language feedback mutation** (with Pydantic validation and deterministic category-scoped fallback), and **matrix interrogation**.
+   - **Strict Ephemeral API Keys**: Keys entered in the UI are never read from `.env`, never written to disk/cache/URLs/browser storage, and are cleared on every page refresh.
 
 ---
 
@@ -44,20 +45,20 @@ pip install -r requirements.txt
 ```
 
 ### 2. Configure Settings & Models
-Copy `.env.example` to `.env` and set your preferred provider and API key:
+Copy `.env.example` to `.env` if you want to customize model dropdown lists or defaults (`LLM_PROVIDER`, `AI_MODEL`, `USD_INR_RATE`, `DATASET_DIR`). Note that the Streamlit UI **never** pre-loads API keys from `.env` — enter keys in the sidebar per session (lost on every browser refresh).
 ```bash
 cp .env.example .env
 ```
 
 Edit `.env`:
 ```env
-# Provider Selection: 'gemini' | 'openai' | 'openrouter' | 'ollama'
-LLM_PROVIDER=gemini
-AI_MODEL=gemini-2.5-flash
+# Provider Selection: 'openai' | 'gemini' | 'openrouter' | 'ollama'
+LLM_PROVIDER=openai
+AI_MODEL=gpt-6.2-sol
 
 # Dynamic model lists per provider (comma-separated):
 GEMINI_MODELS=gemini-2.5-flash,gemini-2.5-pro,gemini-1.5-pro,gemini-1.5-flash
-OPENAI_MODELS=gpt-4o,gpt-4o-mini,o3-mini,gpt-4-turbo
+OPENAI_MODELS=gpt-6.2-sol,gpt-6.1-sol,gpt-6-sol,gpt-5.6-sol,gpt-6.3-astra,gpt-6.1-terra,gpt-6-luna,gpt-4o,gpt-4o-mini
 OPENROUTER_MODELS=anthropic/claude-3.5-sonnet,deepseek/deepseek-r1,meta-llama/llama-3.3-70b-instruct
 OLLAMA_MODELS=llama3.2,mistral,qwen2.5:7b,deepseek-r1:8b
 

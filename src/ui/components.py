@@ -197,10 +197,12 @@ def render_kpi_cards(deal_totals: Dict[str, Any], vendor_responses: Dict[str, Ve
 def render_line_level_proof_drawer(
     selected_sku: str,
     vendor_responses: Dict[str, VendorBidResponse],
-    dataset_dir: str = "./vendor_dataset"
+    dataset_dir: str = "./vendor_dataset",
+    active_skus: Optional[List[Dict[str, Any]]] = None,
 ) -> None:
     """Render interactive line-level visual proof & ground truth inspection drawer."""
-    sku_info = next((s for s in DEFAULT_PACKAGING_SKUS if s["code"] == selected_sku), None)
+    catalog = active_skus if active_skus else DEFAULT_PACKAGING_SKUS
+    sku_info = next((s for s in catalog if s["code"] == selected_sku), None)
     if not sku_info:
         st.warning("Select a valid SKU code to inspect visual proof.")
         return
@@ -265,6 +267,11 @@ def render_line_level_proof_drawer(
                         elif img_main:
                             st.image(img_main, caption="Vendor 4 Perspective Rate Card Image", use_container_width=True)
             else:
+                oos_snippet = (
+                    item.proof.raw_snippet
+                    if item and item.proof and item.proof.raw_snippet
+                    else f"{selected_sku}: OUT OF STOCK / UNABLE TO QUOTE"
+                )
                 st.markdown(f"""
                 <div class="proof-box" style="border-left-color:#D9383A; background:#FFF5F5;">
                     <div class="proof-title" style="color:#C53030;">
@@ -277,7 +284,7 @@ def render_line_level_proof_drawer(
                         Vendor explicitly omitted or marked this SKU as <b>OUT OF STOCK</b> in raw bid email.
                     </p>
                     <div class="proof-snippet" style="color:#9B2C2C; border-color:#FEB2B2;">
-                        "PKG-003: OUT OF STOCK / UNABLE TO QUOTE"
+                        {oos_snippet}
                     </div>
                 </div>
                 """, unsafe_allow_html=True)

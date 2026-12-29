@@ -757,13 +757,13 @@
         <div class="card-header">
           <div class="card-title">💬 Multimodal Sourcing AI Interrogator</div>
           <div style="display: flex; gap: 8px; align-items: center;">
-            <select id="ai-provider-select" class="chat-input" style="width: 140px; padding: 6px 10px; font-size: 0.8rem;">
+            <select id="ai-provider-select" class="chat-input" style="width: 175px; padding: 6px 10px; font-size: 0.8rem;">
+              <option value="openai" selected>OpenAI (gpt-6.2-sol)</option>
               <option value="offline">Offline Advisor</option>
               <option value="gemini">Google Gemini</option>
-              <option value="openai">OpenAI</option>
               <option value="openrouter">OpenRouter</option>
             </select>
-            <input type="password" id="ai-api-key" placeholder="API Key (optional)" class="chat-input" style="width: 180px; padding: 6px 10px; font-size: 0.8rem;" />
+            <input type="password" id="ai-api-key" autocomplete="new-password" placeholder="API Key (session only)" class="chat-input" style="width: 180px; padding: 6px 10px; font-size: 0.8rem;" />
           </div>
         </div>
 
@@ -1235,8 +1235,10 @@
       }, 500);
     }
 
-    // Initialize application on load
+    // Initialize application on load (always clear ephemeral API key field)
     window.addEventListener('DOMContentLoaded', () => {
+      const keyInput = document.getElementById('ai-api-key');
+      if (keyInput) keyInput.value = '';
       generateNormalizedData();
     });
   </script>
