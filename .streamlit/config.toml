@@ -6,6 +6,7 @@ enableCORS = false
 enableXsrfProtection = false
 maxUploadSize = 200
 enableWebsocketCompression = true
+enableAgentApi = true
 
 [browser]
 gatherUsageStats = false

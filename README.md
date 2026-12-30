@@ -66,13 +66,37 @@ Any AI agent (Antigravity, Claude, Cursor, LangGraph, OpenAI tool-calling agents
 
 ### 1. Unified Single-Port Server (Streamlit UI at `/` + FastAPI at `/api`)
 ```bash
-.venv/bin/python server.py
-# or: .venv/bin/uvicorn server:app --host 127.0.0.1 --port 8501
+.venv/bin/python app.py
+# or: .venv/bin/streamlit run app.py
+# or: .venv/bin/uvicorn app:app --host 127.0.0.1 --port 8501
 ```
 - UI: `http://localhost:8501/`
-- Interactive Swagger UI: `http://localhost:8501/api/docs`
+- Interactive Swagger UI: `http://localhost:8501/api/docs` (uses proxy-safe `./openapi.json`)
 - OpenAPI 3.1 Schema: `http://localhost:8501/api/openapi.json`
 - Health Probe: `http://localhost:8501/api/health`
+
+**Streamlit Community Cloud URLs (bypassing the outer Cloud wrapper iframe):**
+- UI: `https://qgenerator-akshay.streamlit.app/`
+- Built-in Agent API OpenAPI (JSON): `https://qgenerator-akshay.streamlit.app/~/+/_stcore/agent/openapi.json`
+- Built-in Remote MCP Server (Antigravity / MCP): `https://qgenerator-akshay.streamlit.app/~/+/_stcore/agent/mcp`
+- REST Health Probe: `https://qgenerator-akshay.streamlit.app/~/+/api/health`
+- REST OpenAPI 3.1 Schema: `https://qgenerator-akshay.streamlit.app/~/+/api/openapi.json`
+- REST Interactive Swagger UI: `https://qgenerator-akshay.streamlit.app/~/+/api/docs`
+- REST Presets: `https://qgenerator-akshay.streamlit.app/~/+/api/v1/presets`
+
+> Note: Bare `/api/...` URLs without `/~/+/` are intercepted by Streamlit Community Cloud's own outer React wrapper shell (which calls `/api/v2/user/details` and `/api/v2/subdomain/user/details`), so always use `/~/+/api/...` (and `/~/+/_stcore/agent/...`) when calling the deployed Cloud app directly.
+
+### Remote Antigravity MCP Config (Streamlit Community Cloud)
+With `enableAgentApi = true` in `.streamlit/config.toml`, Antigravity can connect directly to the live deployed app:
+```json
+{
+  "mcpServers": {
+    "qgenerator-streamlit": {
+      "serverUrl": "https://qgenerator-akshay.streamlit.app/~/+/_stcore/agent/mcp"
+    }
+  }
+}
+```
 
 ### 2. Headless Standalone API Server (No Streamlit UI)
 ```bash

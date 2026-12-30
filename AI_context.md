@@ -4,8 +4,7 @@
 Streamlit-first realistic B2B procurement RFx and heterogeneous vendor quotation generator built for testing confidence-aware procurement co-pilots ("Kill the Quote Spreadsheet"). Generates RFx packages (new or parsed from user upload), **multi-artifact vendor packets** (corporate templates through casual old-school local wholesaler emails with good/bad/combo smartphone photos), isolated adversarial fixtures, and strictly separated exact-`Decimal` ground truth.
 
 ## Key Modules & Entry Points
-- **Streamlit Entry Point:** [app.py](file:///Users/akshaykumar/code/qgenerator/app.py) (clean 4-step studio flow)
-- **Unified UI + Agent API Entry Point:** [server.py](file:///Users/akshaykumar/code/qgenerator/server.py) (`st.App` mounting FastAPI at `/api` on port `8501`)
+- **Streamlit Entry Point + Mounted Agent API:** [app.py](file:///Users/akshaykumar/code/qgenerator/app.py) (defines `st.App(main, routes=[Mount("/api", app=api_app)])`; aliased by [server.py](file:///Users/akshaykumar/code/qgenerator/server.py) to avoid duplicate `st.App` instances)
 - **Headless Agent API Entry Point:** [api_server.py](file:///Users/akshaykumar/code/qgenerator/api_server.py) (standalone FastAPI at `/api` on port `8000`)
 - **Agent API & MCP Package:** [src/api/app.py](file:///Users/akshaykumar/code/qgenerator/src/api/app.py), [src/api/service.py](file:///Users/akshaykumar/code/qgenerator/src/api/service.py), [src/api/schemas.py](file:///Users/akshaykumar/code/qgenerator/src/api/schemas.py), [src/api/security.py](file:///Users/akshaykumar/code/qgenerator/src/api/security.py), [src/api/mcp_server.py](file:///Users/akshaykumar/code/qgenerator/src/api/mcp_server.py) (MCP SDK v2 `MCPServer`, `stdio` & `streamable-http`)
 - **CLI Entry Point:** [generator.py](file:///Users/akshaykumar/code/qgenerator/generator.py)
@@ -30,4 +29,7 @@ Streamlit-first realistic B2B procurement RFx and heterogeneous vendor quotation
 - Verified `server.py` (`st.App` mounting FastAPI at `/api`): `/api/health` (`200`), `/api/docs` (`200`), `/api/openapi.json` (`3.1.0`, 13 routes, Swagger UI wired to `/api/openapi.json`).
 - Streamlit `AppTest` verified across all 4 steps, `? How to Use` dialog, and live generation with zero exceptions.
 - Installed `fastapi>=0.115.0`, `httpx>=0.27.0`, `mcp>=2.0.0` (note: MCP SDK v2 renamed `FastMCP` → `MCPServer` under `mcp.server.mcpserver`).
-- Core UI (`app.py`, `src/ui/*`) and generator modules (`src/generator/*`) remain untouched; all API/MCP runs isolate into `vendor_dataset/api_runs/<run_id>/`.
+- Both agent surfaces are now live in `app.py` + `.streamlit/config.toml`:
+  - **Custom REST + OpenAPI 3.1 + Swagger UI** mounted at `/api` (on Streamlit Community Cloud: `/~/+/api/docs`, `/~/+/api/openapi.json`, `/~/+/api/v1/...`) with isolated runs in `vendor_dataset/api_runs/<run_id>/`.
+  - **Streamlit built-in Agent API / Remote MCP** (`enableAgentApi = true`) at `/~/+/_stcore/agent/mcp` and `/~/+/_stcore/agent/openapi.json` for zero-setup Antigravity remote connection.
+- Note on Streamlit Cloud routing: bare `/api/...` URLs hit Cloud's outer React wrapper shell (which returns 404 on `/api/v2/subdomain/user/details`); direct backend requests use `/~/+/...`.

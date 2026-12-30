@@ -13,8 +13,9 @@ from __future__ import annotations
 import json
 from typing import Optional
 
-from fastapi import Depends, FastAPI, File, Form, Header, HTTPException, Query, Response, UploadFile, status
-from fastapi.responses import FileResponse
+from fastapi import Depends, FastAPI, File, Form, Header, HTTPException, Query, Request, Response, UploadFile, status
+from fastapi.openapi.docs import get_redoc_html, get_swagger_ui_html
+from fastapi.responses import FileResponse, HTMLResponse
 
 from src.api.schemas import (
     CreateRunRequest,
@@ -52,6 +53,8 @@ def create_api_app(
     api = FastAPI(
         title="RFx Quote Dataset Studio API",
         version="1.0.0",
+        docs_url=None,
+        redoc_url=None,
         description=(
             "Agent-ready REST API for generating realistic B2B procurement RFx packages, "
             "heterogeneous multi-artifact vendor quote packets, isolated adversarial fixtures, "
@@ -69,6 +72,18 @@ def create_api_app(
         ],
     )
     api.state.run_service = run_service
+
+    @api.get("/docs", include_in_schema=False)
+    def custom_swagger_ui(request: Request) -> HTMLResponse:
+        """Serve Swagger UI with a proxy-safe relative OpenAPI schema URL (works behind `/~/+/`)."""
+        openapi_rel = "../openapi.json" if request.url.path.endswith("/") else "./openapi.json"
+        return get_swagger_ui_html(openapi_url=openapi_rel, title=f"{api.title} — Docs")
+
+    @api.get("/redoc", include_in_schema=False)
+    def custom_redoc(request: Request) -> HTMLResponse:
+        """Serve ReDoc with a proxy-safe relative OpenAPI schema URL (works behind `/~/+/`)."""
+        openapi_rel = "../openapi.json" if request.url.path.endswith("/") else "./openapi.json"
+        return get_redoc_html(openapi_url=openapi_rel, title=f"{api.title} — ReDoc")
 
     @api.get("/health", response_model=HealthResponse, tags=["System"])
     def health() -> HealthResponse:

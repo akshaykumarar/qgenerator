@@ -1,6 +1,19 @@
-"""RFx Quote Dataset Studio — Clean 4-Step Streamlit Application."""
-import streamlit as st
+"""RFx Quote Dataset Studio — Clean 4-Step Streamlit Application + Mounted Agent API.
 
+Exposes:
+- `/`                   -> 4-step Streamlit Studio UI
+- `/api/health`         -> Liveness probe
+- `/api/v1/...`         -> Agent-ready REST API (isolated runs, zero-leakage barrier)
+- `/api/docs`           -> Interactive Swagger UI (proxy-safe relative `./openapi.json`)
+- `/api/openapi.json`   -> OpenAPI 3.1 schema
+
+On Streamlit Community Cloud, direct backend routes are served under `/~/+/api/...`
+(bypassing Cloud's outer wrapper shell).
+"""
+import streamlit as st
+from starlette.routing import Mount
+
+from src.api.app import create_api_app
 from src.config.settings import get_settings
 from src.tools.llm_client import UnifiedProcurementLLM
 from src.ui import (
@@ -82,5 +95,11 @@ def main() -> None:
         render_step4_download_and_iterate(settings.dataset_dir, llm_client)
 
 
+api_app = create_api_app()
+app = st.App(main, routes=[Mount("/api", app=api_app)])
+
 if __name__ == "__main__":
-    main()
+    if st.runtime.exists():
+        main()
+    else:
+        app.run()

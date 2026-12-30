@@ -53,6 +53,12 @@ def test_health_openapi_docs_and_presets_no_buyer_notes(tmp_path):
 
         r_docs = client.get("/api/docs")
         assert r_docs.status_code == 200
+        # Proxy-safe relative schema URL so Swagger UI works behind Streamlit Cloud's `/~/+/`
+        assert "./openapi.json" in r_docs.text
+
+        r_redoc = client.get("/api/redoc")
+        assert r_redoc.status_code == 200
+        assert "./openapi.json" in r_redoc.text
 
         r_presets = client.get("/api/v1/presets")
         assert r_presets.status_code == 200
