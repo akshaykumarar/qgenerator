@@ -5,25 +5,32 @@ rootdir: /Users/akshaykumar/code/qgenerator
 configfile: pyproject.toml
 testpaths: tests
 plugins: anyio-4.16.0
-collecting ... collected 18 items
+collecting ... collected 25 items
 
-tests/test_benchmark_generator.py::test_natural_trade_numbers_only PASSED [  5%]
-tests/test_benchmark_generator.py::test_fixed_vendor_registry_and_overflow_uniqueness PASSED [ 11%]
-tests/test_benchmark_generator.py::test_exact_decimal_math_and_locale PASSED [ 16%]
-tests/test_benchmark_generator.py::test_full_pipeline_new_rfx_zero_leakage_and_zips PASSED [ 22%]
-tests/test_benchmark_generator.py::test_determinism_and_custom_image_quality PASSED [ 27%]
-tests/test_benchmark_generator.py::test_existing_rfx_upload_with_ai_qa_mock PASSED [ 33%]
-tests/test_benchmark_generator.py::test_archive_rotation_and_edge_coverage PASSED [ 38%]
-tests/test_procurement_engine.py::test_settings_multi_provider_dynamic PASSED [ 44%]
-tests/test_procurement_engine.py::test_reasoning_model_omits_temperature PASSED [ 50%]
-tests/test_procurement_engine.py::test_sku_catalog_order_volumes_and_uoms PASSED [ 55%]
-tests/test_procurement_engine.py::test_ephemeral_api_key_never_falls_back_to_env PASSED [ 61%]
-tests/test_procurement_engine.py::test_dataset_generation_caching_and_archiving PASSED [ 66%]
-tests/test_procurement_engine.py::test_category_scoped_feedback_no_double_boost PASSED [ 72%]
-tests/test_procurement_engine.py::test_feedback_vs_random_generation PASSED [ 77%]
-tests/test_procurement_engine.py::test_extraction_and_normalization PASSED [ 83%]
-tests/test_procurement_engine.py::test_ai_generation_and_feedback_validation PASSED [ 88%]
-tests/test_procurement_engine.py::test_comparison_matrix_and_optimization PASSED [ 94%]
+tests/test_api.py::test_health_openapi_docs_and_presets_no_buyer_notes PASSED [  4%]
+tests/test_api.py::test_sync_run_zero_leakage_and_path_traversal_guards PASSED [  8%]
+tests/test_api.py::test_async_polling_and_concurrent_run_isolation PASSED [ 12%]
+tests/test_api.py::test_upload_validation_and_vendor_cap PASSED          [ 16%]
+tests/test_api.py::test_auth_gating_and_ephemeral_llm_key_not_persisted PASSED [ 20%]
+tests/test_api.py::test_mcp_server_tools_and_evaluator_only_mode PASSED  [ 24%]
+tests/test_api.py::test_unified_server_and_standalone_entrypoints PASSED [ 28%]
+tests/test_benchmark_generator.py::test_natural_trade_numbers_only PASSED [ 32%]
+tests/test_benchmark_generator.py::test_fixed_vendor_registry_and_overflow_uniqueness PASSED [ 36%]
+tests/test_benchmark_generator.py::test_exact_decimal_math_and_locale PASSED [ 40%]
+tests/test_benchmark_generator.py::test_full_pipeline_new_rfx_zero_leakage_and_zips PASSED [ 44%]
+tests/test_benchmark_generator.py::test_determinism_and_custom_image_quality PASSED [ 48%]
+tests/test_benchmark_generator.py::test_existing_rfx_upload_with_ai_qa_mock PASSED [ 52%]
+tests/test_benchmark_generator.py::test_archive_rotation_and_edge_coverage PASSED [ 56%]
+tests/test_procurement_engine.py::test_settings_multi_provider_dynamic PASSED [ 60%]
+tests/test_procurement_engine.py::test_reasoning_model_omits_temperature PASSED [ 64%]
+tests/test_procurement_engine.py::test_sku_catalog_order_volumes_and_uoms PASSED [ 68%]
+tests/test_procurement_engine.py::test_ephemeral_api_key_never_falls_back_to_env PASSED [ 72%]
+tests/test_procurement_engine.py::test_dataset_generation_caching_and_archiving PASSED [ 76%]
+tests/test_procurement_engine.py::test_category_scoped_feedback_no_double_boost PASSED [ 80%]
+tests/test_procurement_engine.py::test_feedback_vs_random_generation PASSED [ 84%]
+tests/test_procurement_engine.py::test_extraction_and_normalization PASSED [ 88%]
+tests/test_procurement_engine.py::test_ai_generation_and_feedback_validation PASSED [ 92%]
+tests/test_procurement_engine.py::test_comparison_matrix_and_optimization PASSED [ 96%]
 tests/test_procurement_engine.py::test_copilot_interrogation PASSED      [100%]
 
-============================== 18 passed in 8.34s ==============================
+============================= 25 passed in 10.16s ==============================

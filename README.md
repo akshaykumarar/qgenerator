@@ -56,7 +56,74 @@ source .venv/bin/activate
 ```bash
 .venv/bin/pytest -v
 ```
-Logs are saved to [artifacts/logs/test_run.log](file:///Users/akshaykumar/code/qgenerator/artifacts/logs/test_run.log) (18/18 passing).
+Logs are saved to [artifacts/logs/test_run.log](file:///Users/akshaykumar/code/qgenerator/artifacts/logs/test_run.log) (25/25 passing).
+
+---
+
+## Agent-Ready API & MCP Server
+
+Any AI agent (Antigravity, Claude, Cursor, LangGraph, OpenAI tool-calling agents, scripts, or `curl`) can run the generator without clicking through UI widgets.
+
+### 1. Unified Single-Port Server (Streamlit UI at `/` + FastAPI at `/api`)
+```bash
+.venv/bin/python server.py
+# or: .venv/bin/uvicorn server:app --host 127.0.0.1 --port 8501
+```
+- UI: `http://localhost:8501/`
+- Interactive Swagger UI: `http://localhost:8501/api/docs`
+- OpenAPI 3.1 Schema: `http://localhost:8501/api/openapi.json`
+- Health Probe: `http://localhost:8501/api/health`
+
+### 2. Headless Standalone API Server (No Streamlit UI)
+```bash
+.venv/bin/python api_server.py --host 127.0.0.1 --port 8000
+```
+Serves the identical `/api/v1/...`, `/api/docs`, and `/api/openapi.json` routes.
+
+### 3. Domain MCP Server (Antigravity, Claude, Cursor)
+```bash
+# stdio transport (default for local MCP clients)
+.venv/bin/python -m src.api.mcp_server
+
+# Evaluator-only mode (omits get_ground_truth_section tool)
+.venv/bin/python -m src.api.mcp_server --evaluator-only
+
+# Remote Streamable HTTP transport
+.venv/bin/python -m src.api.mcp_server --transport streamable-http --host 127.0.0.1 --port 8001
+```
+Example `mcp_config.json` entry for Antigravity / Claude / Cursor:
+```json
+{
+  "mcpServers": {
+    "rfx-quote-dataset-studio": {
+      "command": "/Users/akshaykumar/code/qgenerator/.venv/bin/python",
+      "args": ["-m", "src.api.mcp_server"],
+      "cwd": "/Users/akshaykumar/code/qgenerator"
+    }
+  }
+}
+```
+MCP tools exposed: `list_rfx_presets`, `generate_rfx_benchmark`, `get_run_status`, `list_runs`, `get_public_rfx`, `list_evaluator_files`, and `get_ground_truth_section` (omitted when `MCP_ENABLE_SCORING_TOOLS=false` or `--evaluator-only`).
+
+### Quick REST Examples
+```bash
+# Discover presets & fixed vendors (buyer notes excluded)
+curl http://localhost:8501/api/v1/presets
+
+# Generate an isolated run synchronously (omit ?wait=true for async 202 polling)
+curl -X POST "http://localhost:8501/api/v1/runs?wait=true" \
+  -H "Content-Type: application/json" \
+  -d '{"config":{"num_vendors":4,"sku_count":15,"seed":2026}}'
+
+# Download evaluator-safe ZIP (no ground truth / buyer notes / adversarial)
+curl -O http://localhost:8501/api/v1/runs/<run_id>/bundles/evaluator
+```
+
+### Security & Isolation Controls
+- **Concurrent run isolation:** Every API/MCP run writes to `vendor_dataset/api_runs/<run_id>/` (32-hex UUID), leaving Streamlit's `vendor_dataset/` untouched.
+- **Zero-leakage barrier:** `/api/v1/runs/{run_id}/rfx`, `/files`, and `/bundles/evaluator` never expose `ground_truth/`, `adversarial/`, `vendors_master_and_notes.json`, or `reference_base_inr_per_piece`.
+- **Optional auth:** Set `API_KEY` env var to require `X-API-Key` / `Authorization: Bearer ...` and `SCORING_API_KEY` to require `X-Scoring-Key` on scoring/ground-truth endpoints.
+- **Ephemeral LLM keys:** Pass per request via `X-LLM-API-Key` header only — never saved to `run_manifest.json` or logs.
 
 ---
 

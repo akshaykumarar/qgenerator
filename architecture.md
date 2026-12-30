@@ -33,3 +33,14 @@ flowchart LR
 ## 4. AI Integration ([llm_client.py](file:///Users/akshaykumar/code/qgenerator/src/tools/llm_client.py))
 - All external LLM calls live strictly inside `src/tools/llm_client.py` (OpenAI default `gpt-6.2-sol`, Gemini, OpenRouter, Ollama).
 - Added `answer_rfx_questions_as_vendor()` and `draft_old_school_email_flavor()` for natural heterogeneity & uploaded-RFx Q&A. AI never computes ground-truth prices, FX totals, TCO, or scenario math.
+
+## 5. Agent API & MCP Adapter Layer (`src/api/`)
+- **Unified Single-Port Entry Point ([server.py](file:///Users/akshaykumar/code/qgenerator/server.py)):** Uses Streamlit `1.69.0`'s native ASGI `st.App(..., routes=[Mount("/api", app=create_api_app())])` so the existing UI runs at `/` and FastAPI serves `/api/v1/...`, `/api/docs`, and `/api/openapi.json` on port `8501`.
+- **Headless Entry Point ([api_server.py](file:///Users/akshaykumar/code/qgenerator/api_server.py)):** Mounts the identical FastAPI app at `/api` (port `8000`) without Streamlit UI overhead.
+- **Domain MCP Server ([mcp_server.py](file:///Users/akshaykumar/code/qgenerator/src/api/mcp_server.py)):** Built on MCP SDK v2 `MCPServer` (`stdio` default for Antigravity/Claude/Cursor, plus `streamable-http`). Calls `BenchmarkRunService` directly (zero HTTP loopback) and supports `--evaluator-only` / `MCP_ENABLE_SCORING_TOOLS=false` to omit ground-truth tools.
+- **Shared Isolated Run Service ([service.py](file:///Users/akshaykumar/code/qgenerator/src/api/service.py)):**
+  - UUID-isolated directories under `vendor_dataset/api_runs/<run_id>/` prevent `_archive_prior_output()` collisions across concurrent agent runs and leave Streamlit's `./vendor_dataset/` untouched.
+  - Atomic `run_manifest.json` writes under a thread lock; bounded `ThreadPoolExecutor(max_workers=2)`.
+  - Zero-leakage evaluator/scoring barrier with UUID regex, scope allow-listing, `os.path.realpath` containment checks, 10 MB upload cap, extension allow-list, and `api_max_vendors=25` safety cap.
+- **Optional Auth & Ephemeral Keys ([security.py](file:///Users/akshaykumar/code/qgenerator/src/api/security.py)):** Optional `API_KEY` (`X-API-Key` / Bearer) and separate `SCORING_API_KEY` (`X-Scoring-Key`) env vars verified via `hmac.compare_digest`. Per-request LLM keys use `X-LLM-API-Key` in memory only and are never persisted or logged.
+- **Why `enableAgentApi` stays disabled:** Streamlit's built-in widget Agent API is experimental, drives brittle UI clicks with 30s rerun timeouts, shares `./vendor_dataset`, exposes ground truth in the same session, and conflicts with `address = "0.0.0.0"` in `.streamlit/config.toml`.

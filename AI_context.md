@@ -5,6 +5,9 @@ Streamlit-first realistic B2B procurement RFx and heterogeneous vendor quotation
 
 ## Key Modules & Entry Points
 - **Streamlit Entry Point:** [app.py](file:///Users/akshaykumar/code/qgenerator/app.py) (clean 4-step studio flow)
+- **Unified UI + Agent API Entry Point:** [server.py](file:///Users/akshaykumar/code/qgenerator/server.py) (`st.App` mounting FastAPI at `/api` on port `8501`)
+- **Headless Agent API Entry Point:** [api_server.py](file:///Users/akshaykumar/code/qgenerator/api_server.py) (standalone FastAPI at `/api` on port `8000`)
+- **Agent API & MCP Package:** [src/api/app.py](file:///Users/akshaykumar/code/qgenerator/src/api/app.py), [src/api/service.py](file:///Users/akshaykumar/code/qgenerator/src/api/service.py), [src/api/schemas.py](file:///Users/akshaykumar/code/qgenerator/src/api/schemas.py), [src/api/security.py](file:///Users/akshaykumar/code/qgenerator/src/api/security.py), [src/api/mcp_server.py](file:///Users/akshaykumar/code/qgenerator/src/api/mcp_server.py) (MCP SDK v2 `MCPServer`, `stdio` & `streamable-http`)
 - **CLI Entry Point:** [generator.py](file:///Users/akshaykumar/code/qgenerator/generator.py)
 - **Schemas:** [src/models/rfx_benchmark_schemas.py](file:///Users/akshaykumar/code/qgenerator/src/models/rfx_benchmark_schemas.py)
 - **Natural Trade Presets & Seed Bank:** [src/generator/presets.py](file:///Users/akshaykumar/code/qgenerator/src/generator/presets.py) (`10, 12, 15, 20, 25, 30, 50` SKU counts, `6..100` pack sizes, `10..100000` quantities — never odd primes)
@@ -23,5 +26,8 @@ Streamlit-first realistic B2B procurement RFx and heterogeneous vendor quotation
 - Implemented full 4-step Streamlit UI & 7-stage generator pipeline matching [plan_heterogeneous_rfx_benchmark_generator.md](file:///Users/akshaykumar/code/qgenerator/artifacts/plan_heterogeneous_rfx_benchmark_generator.md).
 - Fixed two subtle polish issues caught during verification: Arrow `Ply` string casting in [steps.py](file:///Users/akshaykumar/code/qgenerator/src/ui/steps.py) and `Rate` column word-wrapping in [doc_renderers.py](file:///Users/akshaykumar/code/qgenerator/src/generator/doc_renderers.py) (`CP-011` multi-tag collision text no longer overlaps `Unit Basis`).
 - Verified visually on rendered `good` PNG and `bad` JPEG smartphone rate-card images.
-- Test suite: **18/18 passing** (`tests/test_benchmark_generator.py` + `tests/test_procurement_engine.py`), logged in [artifacts/logs/test_run.log](file:///Users/akshaykumar/code/qgenerator/artifacts/logs/test_run.log).
+- Test suite: **25/25 passing** (`tests/test_api.py` + `tests/test_benchmark_generator.py` + `tests/test_procurement_engine.py`), logged in [artifacts/logs/test_run.log](file:///Users/akshaykumar/code/qgenerator/artifacts/logs/test_run.log).
+- Verified `server.py` (`st.App` mounting FastAPI at `/api`): `/api/health` (`200`), `/api/docs` (`200`), `/api/openapi.json` (`3.1.0`, 13 routes, Swagger UI wired to `/api/openapi.json`).
 - Streamlit `AppTest` verified across all 4 steps, `? How to Use` dialog, and live generation with zero exceptions.
+- Installed `fastapi>=0.115.0`, `httpx>=0.27.0`, `mcp>=2.0.0` (note: MCP SDK v2 renamed `FastMCP` → `MCPServer` under `mcp.server.mcpserver`).
+- Core UI (`app.py`, `src/ui/*`) and generator modules (`src/generator/*`) remain untouched; all API/MCP runs isolate into `vendor_dataset/api_runs/<run_id>/`.

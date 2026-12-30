@@ -43,6 +43,36 @@ class AppSettings(BaseModel):
     app_title: str = Field(default="Autonomous RFx Normalization & Interrogation Engine", description="Application Title")
     debug: bool = Field(default=False, description="Enable debug logging")
 
+    # Agent API Server Defaults (non-secret; LLM API keys remain strictly ephemeral per request)
+    api_host: str = Field(default="127.0.0.1", description="Bind host for standalone API server")
+    api_port: int = Field(default=8000, ge=1, le=65535, description="Bind port for standalone API server")
+    api_runs_dir: str = Field(
+        default="./vendor_dataset/api_runs",
+        description="Isolated root directory for concurrent API/MCP benchmark runs",
+    )
+    api_max_vendors: int = Field(
+        default=25,
+        ge=1,
+        le=200,
+        description="Safety cap on number of vendors allowed per API/MCP run",
+    )
+    api_max_upload_bytes: int = Field(
+        default=10 * 1024 * 1024,
+        ge=1024,
+        description="Maximum uploaded existing-RFx file size in bytes (default 10 MB)",
+    )
+    api_run_ttl_hours: int = Field(
+        default=24,
+        ge=1,
+        description="Retention window in hours before expired API runs may be pruned",
+    )
+    api_max_workers: int = Field(
+        default=2,
+        ge=1,
+        le=8,
+        description="Maximum concurrent background generation worker threads",
+    )
+
     def get_models_for_provider(self, provider: str) -> List[str]:
         """Retrieve model list for a given provider."""
         p = provider.lower().strip()
