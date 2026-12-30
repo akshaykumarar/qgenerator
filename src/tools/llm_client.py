@@ -404,3 +404,67 @@ Your duties:
             answer_markdown=answer,
             suggested_followups=self._get_default_followups(),
         )
+
+    def answer_rfx_questions_as_vendor(
+        self,
+        vendor_profile: Dict[str, Any],
+        questions: List[Dict[str, Any]],
+        rfx_summary: str,
+    ) -> Tuple[Optional[Dict[str, str]], str]:
+        """Draft persona-consistent answers to RFx questions using the active LLM provider.
+
+        Used strictly when generating vendor responses (especially for user-uploaded RFx docs).
+        Never receives ground-truth flags or buyer internal notes.
+
+        Returns:
+            Tuple of (dict mapping question_id -> answer_text, status_message).
+        """
+        if not self.is_available or not questions:
+            return None, "AI unavailable or no questions provided; using deterministic persona answers."
+
+        system_instruction = (
+            "You role-play a B2B packaging/industrial supplier responding to an RFx questionnaire. "
+            "Match the supplier's exact archetype tone: 'systematic_corporate' is formal & structured; "
+            "'old_school_wholesaler' is brief, informal, occasionally vague/colloquial; "
+            "'international_exporter' cites export Incoterms (FOB/CIF) and foreign currency. "
+            "Output ONLY a JSON object mapping each question_id to a short realistic answer string."
+        )
+        user_prompt = (
+            f"RFx Context: {rfx_summary}\n"
+            f"Vendor Facts: {json.dumps(vendor_profile)}\n"
+            f"Questions: {json.dumps(questions)}\n\n"
+            'Return ONLY JSON like: {"answers": {"Q01": "Yes, attached.", "Q02": "..."}}'
+        )
+        try:
+            raw_text = self._call_text(system_instruction, user_prompt, json_mode=True, temperature=0.35)
+            data = _extract_json_object(raw_text)
+            answers = data.get("answers") if isinstance(data, dict) else None
+            if not isinstance(answers, dict) or not answers:
+                return None, "AI returned malformed questionnaire JSON; using deterministic fallback."
+            cleaned = {str(k): str(v).strip() for k, v in answers.items() if str(v).strip()}
+            return cleaned, f"Answered {len(cleaned)} question(s) via {self.provider.upper()} ({self.model_name})."
+        except Exception as exc:
+            return None, f"AI Q&A failed ({type(exc).__name__}); using deterministic fallback."
+
+    def draft_old_school_email_flavor(
+        self,
+        vendor_name: str,
+        archetype: str,
+        rfx_title: str,
+        currency: str,
+    ) -> Optional[str]:
+        """Optional short email greeting drafted via LLM for natural heterogeneity."""
+        if not self.is_available:
+            return None
+        tone = (
+            "informal Indian local wholesaler (brief, friendly, slightly casual, mentions GST/transport extra)"
+            if archetype == "old_school_wholesaler"
+            else f"realistic {archetype.replace('_', ' ')} sales manager"
+        )
+        system_instruction = "Write a 2-3 sentence B2B quote email intro ONLY. No prices, no JSON, no markdown."
+        user_prompt = f"Vendor: {vendor_name}. Archetype tone: {tone}. RFx: {rfx_title}. Currency: {currency}."
+        try:
+            text = self._call_text(system_instruction, user_prompt, json_mode=False, temperature=0.6).strip()
+            return text[:500] if text else None
+        except Exception:
+            return None

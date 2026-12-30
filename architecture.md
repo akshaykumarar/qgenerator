@@ -1,86 +1,35 @@
-# Architecture & Technical Design: Autonomous RFx Intelligence Engine
+# Architecture & Technical Design: RFx Quote Dataset Studio
 
-## 1. System Architecture Overview
+## 1. 7-Stage Deterministic Generation Pipeline
 
 ```mermaid
-flowchart TD
-    subgraph Data Generation ["Synchronous RFx Specification & 5-Vendor Generator"]
-        RFI[6th Master RFI Specification: Excel & Prompt\nVolumes: 50-500 | UOMs: Kg, Metre, Piece, Roll, Pack]
-        G[Multi-Format Noise Injector] --> |Auto-Archive Prior Runs| ARC[vendor_dataset/archive/timestamp/]
-        G --> |In-Memory Python Cache| MEM[_DATASET_CACHE Bytes]
-        RFI --> G
-        G --> D1[Vendor 1: Custom Excel .xlsx\nMOQs, BOQ variances, freight notes]
-        G --> D2[Vendor 2: Vector PDF .pdf\n5% Volume Footnote, BOQ table]
-        G --> D3[Vendor 3: Word .docx\n100% SLA warranty, 3% freight, Extra Item]
-        G --> D4[Vendor 4: 2-Part Angled Photos .png\nDual rate cards with homography skew]
-        G --> D5[Vendor 5: Raw USD Email .txt\nUSD $ quotes, flat $350 freight, 3 unquoted OOS]
-        MEM --> DL[ZIP & Individual File Downloads]
-    end
-
-    subgraph Multimodal Extraction ["Multimodal Normalization & Ingestion"]
-        D1 --> E1[Excel Parser / Gemini Vision]
-        D2 --> E2[PDF Tabular & Footnote Extractor]
-        D3 --> E3[Word Prose SLA & Table Extractor]
-        D4 --> E4[Homography Unwarp & OCR Vision]
-        D5 --> E5[USD FX Normalizer & OOS Flagging]
-    end
-
-    subgraph Analytical Core ["Analytics & Split-Award Optimization"]
-        E1 & E2 & E3 & E4 & E5 --> M[Normalized Comparison Matrix]
-        M --> L1[L1 Lowest Quote Selector]
-        M --> F[Footnote & Volume Discount Evaluator]
-        M --> OPT[Split-Award Allocation Optimizer]
-    end
-
-    subgraph AI Interrogation & UI ["B2B SaaS Experience & Copilot"]
-        M & OPT --> UI1[Side-by-Side Matrix UI]
-        M & OPT --> UI2[Line-Level Visual Proof Drawer]
-        M & OPT --> UI3[Footnote & SLA Intelligence Matrix]
-        M & OPT --> COPILOT[Unified Multi-Provider Copilot\n(Gemini / OpenAI / OpenRouter / Ollama)]
-    end
+flowchart LR
+    S1["1. RFx Builder / Parser\n(New or Uploaded JSON/MD/CSV/XLSX/DOCX/PDF\n+ 4-tab standard_template.xlsx)"] --> S2["2. Fixed Vendor Registry\n(10 hardcoded vendors + overflow/new synth\n+ auto route classification + separate notes)"]
+    S2 --> S3["3. Packet & Edge-Case Planner\n(8 PacketTypes + good/bad/combo images\n+ 20 edge cases + cert qualification rules)"]
+    S3 --> S4["4. Quote Lines & Persona Q&A\n(Exact Decimal math + optional AI Q&A\nvia ephemeral Web-UI key)"]
+    S4 --> S5["5. Heterogeneous Renderers\n(VendorRenderPayload barrier:\nzero GT / buyer-note leakage)"]
+    S5 --> S6["6. Adversarial Suite\n(v2 xlsx, 1-line amendment,\nSHA-256 dup, isolated prompt injection)"]
+    S6 --> S7["7. Exact-Decimal Ground Truth\n(TCO, status/flags, 4 optimal scenarios\n+ 3 strictly separated ZIP bundles)"]
 ```
 
-## 2. Master RFI Specification & Multimodal Bid Standards
-1. **Master RFI Baseline Specification (6th File)**: Generates `rfi_baseline_specification.xlsx` & `rfi_procurement_prompt.txt` with target order volumes in the **50 to 500** unit range, standard UOMs (`Kg`, `Metre`, `Piece`, `Roll`, `Pack`), and technical bidding instructions.
-2. **Vendor 1 (Excel)**: Normalizes non-standard headers (`Item Ref`, `Packaging Specification`, `Rate per Unit (INR)`), sheet notes (`Excludes 18% GST`), MOQ constraints, and BOQ volume offerings.
-3. **Vendor 2 (PDF)**: Tabular parsing + buried footnote discount clause (`5% Volume Discount applied to Total PO Value if order quantity exceeds 1,500 units`).
-4. **Vendor 3 (Word)**: Extracts structured items from Word tables + prose commercial clauses (`100% quality replacement warranty`, `Freight extra at ~3%`), plus handles unrequested extra accessory items (`PKG-SUP-01`).
-5. **Vendor 4 (2-Part Angled Photos)**: Dual-part smartphone photos (`Part 1` and `Part 2`) with perspective correction via 4-point homography transform matrix + Vision OCR coordinate bounding.
-6. **Vendor 5 (Email)**: Converts foreign currency quotes from USD ($) to INR (₹) at standard conversion rate (₹84.0/USD), flags out-of-stock unquoted items, and parses ocean freight clauses ($350).
+## 2. Core Design Decisions & Barriers
+- **Single Fixed Vendor Registry ([vendor_registry.py](file:///Users/akshaykumar/code/qgenerator/src/generator/vendor_registry.py)):** 10 richly profiled suppliers across same-state, interstate, and international origins (`DEFAULT_VENDOR_COUNT = 5`). Overflow synthesis activates only when `num_vendors > 10` or user explicitly requests brand-new vendors.
+- **Natural B2B Trade Numbers ([presets.py](file:///Users/akshaykumar/code/qgenerator/src/generator/presets.py)):** Enforces realistic trade counts/packs/MOQs/quantities (`6, 10, 12, 15, 16, 20, 24, 25, 30, 50, 100, 250, 500, 1000, 5000...`).
+- **Exact `Decimal` Arithmetic ([pricing_math.py](file:///Users/akshaykumar/code/qgenerator/src/generator/pricing_math.py)):** 6 dp internal precision, 2 dp `ROUND_HALF_UP` display. Dimensional weight derivation for `nominal_weight_kg=None`, unit basis conversions, volatile FX handling, TCO components (`toll_duty`, `credit_cost`, `delay_cost`), European comma-decimal formatting, and optimal scenario solver (cheapest qualified split, max-2 qualified split, single qualified, single all-vendors rebate check).
+- **Null-Never-Zero Invariant:** Pydantic `@model_validator` in [rfx_benchmark_schemas.py](file:///Users/akshaykumar/code/qgenerator/src/models/rfx_benchmark_schemas.py) rejects non-`None` prices whenever `expected_status == "missing"`.
+- **Zero-Leakage Barrier:** Document renderers receive only stripped `VendorRenderPayload` (never ground truth, internal reference prices, or buyer internal notes). Certificate PDFs use neutral filenames (`cert_ISO_9001_<vendor>.pdf`) so evaluators must inspect validity dates inside the document.
+- **Image Realism Engine ([doc_renderers.py](file:///Users/akshaykumar/code/qgenerator/src/generator/doc_renderers.py)):** Bounded degradation for `bad` phone photos (perspective tilt, uneven warm lighting shadow, mild Gaussian blur, sensor grain, JPEG compression, rubber stamp, blue handwritten warning note); word-wrapped `Description` and `Rate` columns prevent any horizontal text overlap.
+- **PDF Glyph Safety:** `_pdf_safe()` converts `₹`/`€`/em-dashes to clean ASCII tags for standard ReportLab Helvetica, eliminating missing-glyph boxes (`■`).
+- **Prompt-Injection Isolation ([adversarial_builder.py](file:///Users/akshaykumar/code/qgenerator/src/generator/adversarial_builder.py)):** Untrusted adversarial fixture is generated post-LLM and never passed into any prompt.
+- **3 Safe ZIP Bundles:** `RFx_and_Vendor_Packets.zip` excludes `vendors_master_and_notes.json`, `ground_truth/`, and `adversarial/`.
 
-## 3. Data Model Architecture (Pydantic V2)
-- `StandardSKU`: Master catalog packaging item with 50-500 order volume, diverse UOMs, and internal baseline.
-- `LineProof`: Line-level ground truth trace (snippet, page/row, confidence score, bounding box, normalization math).
-- `VendorLineItem`: Individual quoted line item linked to its audit `LineProof`, with MOQ and lead time attributes.
-- `CommercialTerms`: Extracted SLAs, warranties, freight rules, and footnote volume discounts.
-- `VendorBidResponse`: Complete parsed vendor proposal with parsing status and extraction latency.
-- `RFxComparisonRow`: Matrix row comparing all 5 vendors side-by-side with L1 lowest rate badge and price spread.
-- `SplitAwardSummary`: Sourcing optimization recommendation with vendor spend and line allocation distributions.
+## 3. UI Architecture (Streamlit 4-Step Studio)
+- [app.py](file:///Users/akshaykumar/code/qgenerator/app.py) — slim orchestrator with unified top header, `? How to Use` dialog ([how_to_use.py](file:///Users/akshaykumar/code/qgenerator/src/ui/how_to_use.py)), horizontal 4-step progress stepper, and quick-jump pills.
+- [src/ui/steps.py](file:///Users/akshaykumar/code/qgenerator/src/ui/steps.py) — single-responsibility renderers for Steps 1–4 (RFx setup/upload, Vendor count & output mix, Live 7-stage generation & inline email/image/GT previews, 3 safe ZIP downloads & feedback iterate bar).
+- [src/ui/styles.py](file:///Users/akshaykumar/code/qgenerator/src/ui/styles.py) — crisp light-canvas design system aligned to [UI - DESIGN.md](file:///Users/akshaykumar/code/qgenerator/UI%20-%20DESIGN.md).
+- [src/ui/sidebar.py](file:///Users/akshaykumar/code/qgenerator/src/ui/sidebar.py) — ephemeral session-only API key config (no `.env`).
+- Static Hostinger SPA (`index.html`, `assets/*`) remains untouched.
 
-## 4. Multi-Provider LLM Generation & Ephemeral Key Architecture
-The system supports pluggable LLM backends via [UnifiedProcurementLLM](file:///Users/akshaykumar/code/qgenerator/src/tools/llm_client.py):
-- **Default Provider & Model**: `openai` / `gpt-6.2-sol` (reasoning-tier Sol/Astra models omit explicit `temperature` in Chat Completions calls).
-- **Google Gemini / OpenAI / OpenRouter / Ollama**: Built-in model catalogs in [settings.py](file:///Users/akshaykumar/code/qgenerator/src/config/settings.py) plus free-form custom model input strings in the Web UI.
-- **AI Data Generation & Feedback**: `generate_catalog_with_ai()` and `apply_feedback_with_ai()` validate structured JSON outputs via Pydantic (`GeneratedCatalogResponse`) before feeding the document generators, with deterministic fallback when offline or on error.
-- **No `.env` & Web-UI-Only Ephemeral Keys**: `.env` and `.env.example` are removed. `AppSettings` is a plain Pydantic `BaseModel` with zero API key fields and zero env-var loading. `UnifiedProcurementLLM` and `GeminiProcurementClient` accept only the explicit in-memory key entered in the Web UI (cleared on every refresh).
-- **Document Rendering Quality**:
-  - `rfi_baseline_specification.xlsx` stores baseline rates as numeric floats (`#,##0.00`) and supports round-trip loading via `load_skus_from_rfi_excel()`.
-  - `vendor2_beta_box_clean_table.pdf` uses ASCII `INR` labels (avoiding Helvetica missing `₹` glyphs) and ReportLab `Paragraph` cells (zero mid-word truncation).
-  - `vendor4_delta_angled_ratecard*.png` renders high-res TrueType cards (`p1`, `p2`) with word-wrapped full descriptions and stitches both into the composite `vendor4_delta_angled_ratecard.png`.
-  - `vendor5_epsilon_global_raw_email.txt` uses configurable `usd_inr_rate`, real MOQ parsing, and real SKU UOMs on OOS lines.
-
-## 5. Hostinger Web Deployment & Modular UI Architecture
-- **Design System ([UI - DESIGN.md](file:///Users/akshaykumar/code/qgenerator/UI%20-%20DESIGN.md))**: Both the Streamlit and static web UIs share a crisp light-canvas system (`#FFFFFF` canvas, `#F7F8FA` surface, `#1C1C1E` black-pill primary CTAs, restrained `#FFD02F` brand mark, `#4262FF` focus/links, pastel semantic tags, hairline borders, compact zero-waste spacing).
-- **Modular Streamlit UI (`src/ui/`)**:
-  - `styles.py` — Design tokens, compact CSS, HTML-escaped header bar (retains `SLATE_CSS` alias).
-  - `sidebar.py` — Compact configuration sidebar returning Pydantic `SidebarConfig` (no stock photo).
-  - `how_to_use.py` — Native `@st.dialog` 4-step **How to Use** pop-up modal.
-  - `dataset_panel.py` — Collapsed-by-default Dataset Studio expander keeping KPIs and Matrix above the fold.
-  - `components.py` — Slim 4-card KPI strip, 3x2 compact artifact download grid, responsive 3-column proof cards, light-canvas Plotly charts.
-  - `views.py` — Single-responsibility tab view renderers (`Matrix`, `Audit`, `Commercial`, `Copilot`).
-  - `app.py` — Slim orchestrator (`initial_sidebar_state="collapsed"`, unified bordered topbar card), `.streamlit/config.toml` aligned to light theme.
-  - Responsive layout rules across `1024px` (2-up) and `640px` (1-up) breakpoints with safe tab wrapping (BaseWeb overflow chevrons/highlight bar hidden), `padding-top: 3.75rem` clearing Streamlit's fixed chrome, and bottom-legend Plotly charts.
-- **Modular Hostinger Static SPA**:
-  - `index.html` (semantic shell with accessible `guide-modal` and `audit-modal`), `assets/styles.css` (responsive breakpoints, non-sticky mobile topbar, horizontally scrollable `min-width: 880px` matrix), `assets/data.js` (`window.RFxData`), and `assets/app.js` (`window.RFxApp` with `escapeHtml()` XSS hardening, instant 360° Chart.js rendering, and ephemeral key handling), served with [index.php](file:///Users/akshaykumar/code/qgenerator/index.php) and [.htaccess](file:///Users/akshaykumar/code/qgenerator/.htaccess) MIME rules.
-
-
+## 4. AI Integration ([llm_client.py](file:///Users/akshaykumar/code/qgenerator/src/tools/llm_client.py))
+- All external LLM calls live strictly inside `src/tools/llm_client.py` (OpenAI default `gpt-6.2-sol`, Gemini, OpenRouter, Ollama).
+- Added `answer_rfx_questions_as_vendor()` and `draft_old_school_email_flavor()` for natural heterogeneity & uploaded-RFx Q&A. AI never computes ground-truth prices, FX totals, TCO, or scenario math.

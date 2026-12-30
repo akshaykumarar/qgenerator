@@ -718,6 +718,202 @@ div[data-baseweb="select"] > div:focus-within {
         font-size: 0.78rem !important;
     }
 }
+
+/* ------------------------------------------------------------------ */
+/* 4-STEP STUDIO STEPPER & VENDOR / PACKET / DOWNLOAD CARDS           */
+/* ------------------------------------------------------------------ */
+.stepper-bar {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 0.55rem;
+    margin: 0.65rem 0 0.85rem 0;
+}
+
+.step-node {
+    background: var(--surface-soft);
+    border: 1px solid var(--hairline);
+    border-radius: 12px;
+    padding: 0.58rem 0.78rem;
+    display: flex;
+    align-items: center;
+    gap: 0.55rem;
+    min-width: 0;
+}
+
+.step-node.active {
+    background: var(--canvas);
+    border: 1.5px solid var(--primary);
+    box-shadow: 0 2px 8px rgba(28, 28, 30, 0.06);
+}
+
+.step-node.done {
+    background: #F0FDF9;
+    border-color: #96E9E1;
+}
+
+.step-num {
+    width: 24px;
+    height: 24px;
+    border-radius: 9999px;
+    background: var(--hairline-soft);
+    color: var(--slate);
+    font-size: 0.74rem;
+    font-weight: 600;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+.step-node.active .step-num {
+    background: var(--primary);
+    color: var(--on-primary);
+}
+
+.step-node.done .step-num {
+    background: var(--success);
+    color: var(--on-primary);
+}
+
+.step-label {
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: var(--ink-deep);
+    line-height: 1.2;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.step-sub {
+    font-size: 0.69rem;
+    color: var(--steel);
+    line-height: 1.2;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.step-card {
+    background: var(--canvas);
+    border: 1px solid var(--hairline);
+    border-radius: 14px;
+    padding: 1rem 1.1rem;
+    margin-bottom: 0.75rem;
+}
+
+.step-card-title {
+    font-size: 0.94rem;
+    font-weight: 600;
+    color: var(--ink-deep);
+    margin: 0 0 0.25rem 0;
+}
+
+.step-card-desc {
+    font-size: 0.78rem;
+    color: var(--steel);
+    margin: 0 0 0.75rem 0;
+    line-height: 1.4;
+}
+
+.vendor-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+    gap: 0.55rem;
+    margin-top: 0.4rem;
+}
+
+.vendor-chip-card {
+    background: var(--surface-soft);
+    border: 1px solid var(--hairline);
+    border-radius: 10px;
+    padding: 0.6rem 0.75rem;
+}
+
+.vendor-chip-name {
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: var(--ink-deep);
+    margin-bottom: 0.22rem;
+    overflow-wrap: anywhere;
+}
+
+.vendor-chip-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.28rem;
+    align-items: center;
+    font-size: 0.68rem;
+    color: var(--slate);
+}
+
+.badge-pill {
+    font-size: 0.63rem;
+    font-weight: 600;
+    padding: 0.1rem 0.44rem;
+    border-radius: 9999px;
+    white-space: nowrap;
+}
+
+.badge-pill.same_state { background: var(--teal-light); color: var(--moss-dark); }
+.badge-pill.interstate { background: var(--lavender); color: var(--brand-blue); }
+.badge-pill.international { background: var(--yellow-light); color: var(--yellow-dark); }
+.badge-pill.qual { background: #E3F6EE; color: #0B6B46; }
+.badge-pill.dq { background: var(--coral-light); color: var(--coral-dark); }
+.badge-pill.warn { background: var(--orange-light); color: #7D3E00; }
+
+.email-preview {
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
+    font-size: 0.73rem;
+    line-height: 1.48;
+    background: var(--surface);
+    border: 1px solid var(--hairline);
+    border-radius: 10px;
+    padding: 0.8rem 0.95rem;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    max-height: 360px;
+    overflow-y: auto;
+    color: var(--charcoal);
+}
+
+.dl-card {
+    border-radius: 14px;
+    padding: 0.95rem 1.05rem;
+    border: 1px solid var(--hairline);
+    margin-bottom: 0.5rem;
+    min-height: 112px;
+}
+
+.dl-card.safe { background: #F0FDF9; border-color: #96E9E1; }
+.dl-card.gt { background: #FFFBEB; border-color: #F2DF86; }
+.dl-card.all { background: var(--surface); border-color: var(--hairline-strong); }
+
+.dl-card h4 {
+    margin: 0 0 0.25rem 0;
+    font-size: 0.9rem;
+    font-weight: 600;
+    color: var(--ink-deep);
+}
+
+.dl-card p {
+    margin: 0;
+    font-size: 0.76rem;
+    line-height: 1.4;
+    color: var(--slate);
+}
+
+@media (max-width: 820px) {
+    .stepper-bar {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 520px) {
+    .stepper-bar {
+        grid-template-columns: 1fr;
+    }
+}
 </style>
 """
 
@@ -726,15 +922,7 @@ SLATE_CSS = DESIGN_CSS
 
 
 def get_header_html(model_name: str, api_active: bool) -> str:
-    """Return compact top bar HTML with brand mark and live pipeline status pill.
-
-    Args:
-        model_name: Active provider/model display label.
-        api_active: True when an LLM backend is ready for live requests.
-
-    Returns:
-        Safe, HTML-escaped markup string for the top header bar.
-    """
+    """Return compact top bar HTML with brand mark and live pipeline status pill."""
     safe_model = html.escape(model_name)
     status_class = "active" if api_active else "local"
     status_text = "AI Active" if api_active else "Local Mode"
@@ -744,8 +932,8 @@ def get_header_html(model_name: str, api_active: bool) -> str:
         <div class="brand-group">
             <span class="brand-mark">RFx</span>
             <div class="brand-text">
-                <div class="brand-title">RFx Normalization &amp; Interrogation</div>
-                <p class="brand-subtitle">30-SKU Packaging Portfolio (50–500 Units) &bull; 5 Multimodal Vendor Bids Normalized to INR</p>
+                <div class="brand-title">RFx Quote Dataset Studio</div>
+                <p class="brand-subtitle">Realistic B2B RFx &amp; Old-School Multi-File Vendor Quote Generator &bull; Zero-Leakage Ground Truth</p>
             </div>
         </div>
         <div class="topbar-meta">
@@ -756,3 +944,32 @@ def get_header_html(model_name: str, api_active: bool) -> str:
         </div>
     </div>
     """
+
+
+def get_stepper_html(active_step: int, has_generated: bool) -> str:
+    """Render the clean horizontal 4-step workflow progress bar."""
+    steps = [
+        (1, "RFx Setup", "New or Upload"),
+        (2, "Vendors & Outputs", "Count & Formats"),
+        (3, "Generate & Inspect", "Emails & Images"),
+        (4, "Download & Iterate", "3 Safe ZIPs"),
+    ]
+    nodes = []
+    for num, label, sub in steps:
+        if num == active_step:
+            cls = "active"
+            badge = str(num)
+        elif num < active_step or (has_generated and num <= 3 and active_step == 4):
+            cls = "done"
+            badge = "✓"
+        else:
+            cls = ""
+            badge = str(num)
+        nodes.append(
+            f'<div class="step-node {cls}">'
+            f'<span class="step-num">{badge}</span>'
+            f'<div style="min-width:0;"><div class="step-label">{html.escape(label)}</div>'
+            f'<div class="step-sub">{html.escape(sub)}</div></div>'
+            f'</div>'
+        )
+    return f'<div class="stepper-bar">{"".join(nodes)}</div>'
