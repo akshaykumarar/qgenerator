@@ -903,6 +903,28 @@ div[data-baseweb="select"] > div:focus-within {
     color: var(--slate);
 }
 
+.api-docs-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    min-width: 2.45rem;
+    height: 2.45rem;
+    padding: 0 0.5rem;
+    border-radius: 0.5rem;
+    border: 1px solid var(--hairline);
+    background: var(--canvas);
+    color: var(--ink) !important;
+    text-decoration: none !important;
+    transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.api-docs-btn:hover {
+    background: var(--surface);
+    border-color: var(--hairline-strong);
+    color: var(--brand-blue) !important;
+}
+
 @media (max-width: 820px) {
     .stepper-bar {
         grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -944,6 +966,26 @@ def get_header_html(model_name: str, api_active: bool) -> str:
         </div>
     </div>
     """
+
+
+def get_api_docs_button_html(href: str = "./api/docs") -> str:
+    """Return a clean code-icon (`</>`) button opening Swagger API docs in a new tab.
+
+    Uses a relative `./api/docs` link so it works identically on localhost and behind
+    Streamlit Community Cloud's `/~/+/` iframe proxy path.
+    """
+    safe_href = html.escape(href, quote=True)
+    return (
+        f'<a class="api-docs-btn" href="{safe_href}" target="_blank" '
+        f'rel="noopener noreferrer" title="Open API Docs (Swagger UI)" '
+        f'aria-label="Open API Docs (Swagger UI)">'
+        f'<svg width="17" height="17" viewBox="0 0 24 24" fill="none" '
+        f'stroke="currentColor" stroke-width="2" stroke-linecap="round" '
+        f'stroke-linejoin="round" aria-hidden="true">'
+        f'<polyline points="16 18 22 12 16 6"></polyline>'
+        f'<polyline points="8 6 2 12 8 18"></polyline>'
+        f'</svg></a>'
+    )
 
 
 def get_stepper_html(active_step: int, has_generated: bool) -> str:

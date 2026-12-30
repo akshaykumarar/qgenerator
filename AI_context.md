@@ -30,6 +30,6 @@ Streamlit-first realistic B2B procurement RFx and heterogeneous vendor quotation
 - Streamlit `AppTest` verified across all 4 steps, `? How to Use` dialog, and live generation with zero exceptions.
 - Installed `fastapi>=0.115.0`, `httpx>=0.27.0`, `mcp>=2.0.0` (note: MCP SDK v2 renamed `FastMCP` → `MCPServer` under `mcp.server.mcpserver`).
 - Both agent surfaces are now live in `app.py` + `.streamlit/config.toml`:
-  - **Custom REST + OpenAPI 3.1 + Swagger UI** mounted at `/api` (on Streamlit Community Cloud: `/~/+/api/docs`, `/~/+/api/openapi.json`, `/~/+/api/v1/...`) with isolated runs in `vendor_dataset/api_runs/<run_id>/`.
+  - **Custom REST + OpenAPI 3.1 + Swagger UI** mounted at `/api` (on Streamlit Community Cloud: `/~/+/api/docs`, `/~/+/api/openapi.json`, `/~/+/api/v1/...`) with proxy-safe `servers=[{"url": "."}]`, isolated runs in `vendor_dataset/api_runs/<run_id>/`, and a top-right `</>` button in the header opening `./api/docs` in a new tab.
   - **Streamlit built-in Agent API / Remote MCP** (`enableAgentApi = true`) at `/~/+/_stcore/agent/mcp` and `/~/+/_stcore/agent/openapi.json` for zero-setup Antigravity remote connection.
 - Note on Streamlit Cloud routing: bare `/api/...` URLs hit Cloud's outer React wrapper shell (which returns 404 on `/api/v2/subdomain/user/details`); direct backend requests use `/~/+/...`.

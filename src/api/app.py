@@ -55,6 +55,8 @@ def create_api_app(
         version="1.0.0",
         docs_url=None,
         redoc_url=None,
+        root_path_in_servers=False,
+        servers=[{"url": ".", "description": "Current API mount (works locally and behind Streamlit Cloud /~/+/)"}],
         description=(
             "Agent-ready REST API for generating realistic B2B procurement RFx packages, "
             "heterogeneous multi-artifact vendor quote packets, isolated adversarial fixtures, "

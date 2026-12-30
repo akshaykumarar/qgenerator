@@ -46,7 +46,9 @@ def test_health_openapi_docs_and_presets_no_buyer_notes(tmp_path):
 
         r_spec = client.get("/api/openapi.json")
         assert r_spec.status_code == 200
-        paths = r_spec.json()["paths"]
+        spec = r_spec.json()
+        assert spec["servers"][0]["url"] == "."
+        paths = spec["paths"]
         assert "/v1/presets" in paths
         assert "/v1/runs" in paths
         assert "/v1/runs/{run_id}/ground-truth" in paths

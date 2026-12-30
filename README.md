@@ -76,7 +76,7 @@ Any AI agent (Antigravity, Claude, Cursor, LangGraph, OpenAI tool-calling agents
 - Health Probe: `http://localhost:8501/api/health`
 
 **Streamlit Community Cloud URLs (bypassing the outer Cloud wrapper iframe):**
-- UI: `https://qgenerator-akshay.streamlit.app/`
+- UI: `https://qgenerator-akshay.streamlit.app/` (click the top-right `</>` button to open Swagger API docs in a new tab via proxy-safe `./api/docs`)
 - Built-in Agent API OpenAPI (JSON): `https://qgenerator-akshay.streamlit.app/~/+/_stcore/agent/openapi.json`
 - Built-in Remote MCP Server (Antigravity / MCP): `https://qgenerator-akshay.streamlit.app/~/+/_stcore/agent/mcp`
 - REST Health Probe: `https://qgenerator-akshay.streamlit.app/~/+/api/health`

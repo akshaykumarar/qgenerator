@@ -18,6 +18,7 @@ from src.config.settings import get_settings
 from src.tools.llm_client import UnifiedProcurementLLM
 from src.ui import (
     DESIGN_CSS,
+    get_api_docs_button_html,
     get_header_html,
     get_stepper_html,
     render_sidebar_config,
@@ -54,7 +55,7 @@ def main() -> None:
 
     # Unified top header card
     with st.container(border=True):
-        h_col, guide_col = st.columns([4.4, 1.2], vertical_alignment="center")
+        h_col, guide_col, api_col = st.columns([4.4, 1.0, 0.34], vertical_alignment="center")
         with h_col:
             st.markdown(
                 get_header_html(f"{config.provider.upper()}: {config.model}", llm_client.is_available),
@@ -63,6 +64,8 @@ def main() -> None:
         with guide_col:
             if st.button("? How to Use", key="header_how_to_use", width="stretch"):
                 show_how_to_use_modal()
+        with api_col:
+            st.markdown(get_api_docs_button_html(), unsafe_allow_html=True)
 
     # Clean 4-step progress stepper
     active_step = int(st.session_state.studio_step)
