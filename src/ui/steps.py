@@ -252,7 +252,9 @@ def render_step1_rfx() -> None:
                     existing_rfx_raw=pasted,
                     existing_rfx_filename=raw_name,
                 )
-                cached_parsed = parse_existing_rfx(preview_cfg, raw_bytes=raw_bytes)
+                seed_raw = int(st.session_state.get("cfg_seed", 0))
+                preview_rng = random.Random(seed_raw if seed_raw > 0 else int(sig[:12], 16))
+                cached_parsed = parse_existing_rfx(preview_cfg, raw_bytes=raw_bytes, rng=preview_rng)
                 st.session_state.cfg_existing_rfx_parsed = cached_parsed
                 st.session_state.cfg_existing_rfx_sig = sig
 
@@ -375,6 +377,11 @@ def render_step2_vendors(llm_client: UnifiedProcurementLLM) -> None:
             index=0 if st.session_state.get("cfg_packet_mix_mode", "random") == "random" else 1,
             key="cfg_packet_mix_mode",
         )
+        if mix_mode == "random" and not llm_client.is_available:
+            st.caption(
+                "Without an active AI key, Auto-Mix generates structured Excel, PDF, and inline email packets only "
+                "(choose **Specify Output Types** to include images or Word docs)."
+            )
         if mix_mode == "custom":
             st.multiselect(
                 "Select Output Formats to Distribute Across Vendors",
@@ -565,8 +572,10 @@ def render_step3_generate_and_inspect(target_dir: str, llm_client: UnifiedProcur
     ])
 
     with tab_rfx:
-        rfx_rows = [
-            {
+        has_pack_sizes = any(it.pack_size is not None for it in res.rfx.line_items)
+        rfx_rows = []
+        for it in res.rfx.line_items:
+            row_dict = {
                 "Line": it.line_number,
                 "Code": it.item_code,
                 "Description": it.description,
@@ -575,10 +584,11 @@ def render_step3_generate_and_inspect(target_dir: str, llm_client: UnifiedProcur
                 "Wt (kg)": str(it.nominal_weight_kg) if it.nominal_weight_kg is not None else "NULL (derive)",
                 "Qty": f"{it.annual_qty:,}",
                 "UOM": it.uom,
-                "Tags": ", ".join(it.category_tags),
             }
-            for it in res.rfx.line_items
-        ]
+            if has_pack_sizes:
+                row_dict["Pack"] = str(it.pack_size) if it.pack_size is not None else "-"
+            row_dict["Tags"] = ", ".join(it.category_tags)
+            rfx_rows.append(row_dict)
         st.dataframe(pd.DataFrame(rfx_rows), width="stretch", hide_index=True, height=340)
         with st.expander(f"Standard Questionnaire ({len(res.rfx.questionnaire)} questions)"):
             st.dataframe(

@@ -81,34 +81,34 @@ VENDOR_POOLS = {
 # DEFAULT PACKAGING SKU CATALOG (30 Items, Order Volumes 50-500, Diverse UOMs)
 # ---------------------------------------------------------------------------
 DEFAULT_PACKAGING_SKUS: List[Dict[str, Any]] = [
-    {"code": "PKG-001", "name": "3-Ply Corrugated Box (10x8x6 in)", "uom": "Piece", "base_rate": 18.50, "category": "Cartons", "annual_volume": 450},
-    {"code": "PKG-002", "name": "5-Ply Heavy Duty Master Box (18x14x12 in)", "uom": "Piece", "base_rate": 45.00, "category": "Cartons", "annual_volume": 300},
-    {"code": "PKG-003", "name": "7-Ply Industrial Shipping Box (24x20x18 in)", "uom": "Piece", "base_rate": 92.00, "category": "Cartons", "annual_volume": 120},
+    {"code": "PKG-001", "name": "3-Ply Corrugated Box (10x8x6 in)", "uom": "Piece", "base_rate": 18.50, "category": "Cartons", "annual_volume": 460},
+    {"code": "PKG-002", "name": "5-Ply Heavy Duty Master Box (18x14x12 in)", "uom": "Piece", "base_rate": 45.00, "category": "Cartons", "annual_volume": 310},
+    {"code": "PKG-003", "name": "7-Ply Industrial Shipping Box (24x20x18 in)", "uom": "Piece", "base_rate": 92.00, "category": "Cartons", "annual_volume": 125},
     {"code": "PKG-004", "name": "Kraft Paper Tape (48mm x 50m)", "uom": "Metre", "base_rate": 1.30, "category": "Tapes", "annual_volume": 500},
-    {"code": "PKG-005", "name": "BOPP Clear Packing Tape 48M (48mm x 100m)", "uom": "Roll", "base_rate": 38.00, "category": "Tapes", "annual_volume": 350},
-    {"code": "PKG-006", "name": "Cross-Weave Filament Tape (24mm x 50m)", "uom": "Metre", "base_rate": 2.40, "category": "Tapes", "annual_volume": 400},
-    {"code": "PKG-007", "name": "LLDPE Hand Stretch Wrap Film (23Mic x 500mm)", "uom": "Kg", "base_rate": 160.00, "category": "Films", "annual_volume": 250},
+    {"code": "PKG-005", "name": "BOPP Clear Packing Tape 48M (48mm x 100m)", "uom": "Roll", "base_rate": 38.00, "category": "Tapes", "annual_volume": 360},
+    {"code": "PKG-006", "name": "Cross-Weave Filament Tape (24mm x 50m)", "uom": "Metre", "base_rate": 2.40, "category": "Tapes", "annual_volume": 410},
+    {"code": "PKG-007", "name": "LLDPE Hand Stretch Wrap Film (23Mic x 500mm)", "uom": "Kg", "base_rate": 160.00, "category": "Films", "annual_volume": 240},
     {"code": "PKG-008", "name": "Machine Grade Stretch Film (500mm x 1500m)", "uom": "Roll", "base_rate": 1450.00, "category": "Films", "annual_volume": 75},
-    {"code": "PKG-009", "name": "Air Bubble Wrap Roll (1m x 100m, 10mm bubble)", "uom": "Metre", "base_rate": 6.80, "category": "Cushioning", "annual_volume": 500},
-    {"code": "PKG-010", "name": "Anti-Static Bubble Roll Pink (1m x 50m)", "uom": "Metre", "base_rate": 17.00, "category": "Cushioning", "annual_volume": 300},
-    {"code": "PKG-011", "name": "EPE Foam Sheet Roll 2mm (1m x 100m)", "uom": "Metre", "base_rate": 5.40, "category": "Cushioning", "annual_volume": 450},
+    {"code": "PKG-009", "name": "Air Bubble Wrap Roll (1m x 100m, 10mm bubble)", "uom": "Metre", "base_rate": 6.80, "category": "Cushioning", "annual_volume": 480},
+    {"code": "PKG-010", "name": "Anti-Static Bubble Roll Pink (1m x 50m)", "uom": "Metre", "base_rate": 17.00, "category": "Cushioning", "annual_volume": 290},
+    {"code": "PKG-011", "name": "EPE Foam Sheet Roll 2mm (1m x 100m)", "uom": "Metre", "base_rate": 5.40, "category": "Cushioning", "annual_volume": 440},
     {"code": "PKG-012", "name": "Kraft Honeycomb Paper Wrap (500mm x 250m)", "uom": "Roll", "base_rate": 1100.00, "category": "Cushioning", "annual_volume": 80},
-    {"code": "PKG-013", "name": "Standard Euro Wooden Pallet (1200x800mm HT)", "uom": "Piece", "base_rate": 850.00, "category": "Pallets", "annual_volume": 150},
+    {"code": "PKG-013", "name": "Standard Euro Wooden Pallet (1200x800mm HT)", "uom": "Piece", "base_rate": 850.00, "category": "Pallets", "annual_volume": 160},
     {"code": "PKG-014", "name": "HDPE Plastic Heavy Duty Pallet (1200x1000mm)", "uom": "Piece", "base_rate": 2400.00, "category": "Pallets", "annual_volume": 60},
-    {"code": "PKG-015", "name": "PET Strapping Roll 15mm x 0.8mm x 1000m", "uom": "Metre", "base_rate": 1.85, "category": "Strapping", "annual_volume": 500},
+    {"code": "PKG-015", "name": "PET Strapping Roll 15mm x 0.8mm x 1000m", "uom": "Metre", "base_rate": 1.85, "category": "Strapping", "annual_volume": 490},
     {"code": "PKG-016", "name": "PP Strapping Roll 12mm x 2000m (Yellow)", "uom": "Roll", "base_rate": 950.00, "category": "Strapping", "annual_volume": 100},
-    {"code": "PKG-017", "name": "Heavy Duty Steel Strapping 19mm x 25kg", "uom": "Kg", "base_rate": 124.00, "category": "Strapping", "annual_volume": 350},
-    {"code": "PKG-018", "name": "Corrugated Edge Protectors (50x50x3x1000mm)", "uom": "Piece", "base_rate": 14.00, "category": "Protectors", "annual_volume": 450},
-    {"code": "PKG-019", "name": "Heavy Duty Plastic Corner Guards (Pack 100)", "uom": "Pack", "base_rate": 220.00, "category": "Protectors", "annual_volume": 120},
-    {"code": "PKG-020", "name": "LDPE Transparent Poly Bags 200G (12x16 in)", "uom": "Kg", "base_rate": 165.00, "category": "Bags", "annual_volume": 400},
+    {"code": "PKG-017", "name": "Heavy Duty Steel Strapping 19mm x 25kg", "uom": "Kg", "base_rate": 124.00, "category": "Strapping", "annual_volume": 340},
+    {"code": "PKG-018", "name": "Corrugated Edge Protectors (50x50x3x1000mm)", "uom": "Piece", "base_rate": 14.00, "category": "Protectors", "annual_volume": 420},
+    {"code": "PKG-019", "name": "Heavy Duty Plastic Corner Guards (Pack 100)", "uom": "Pack", "base_rate": 220.00, "category": "Protectors", "annual_volume": 115},
+    {"code": "PKG-020", "name": "LDPE Transparent Poly Bags 200G (12x16 in)", "uom": "Kg", "base_rate": 165.00, "category": "Bags", "annual_volume": 390},
     {"code": "PKG-021", "name": "Zip Lock Reclosable Bags (8x10 in, Pack 500)", "uom": "Pack", "base_rate": 480.00, "category": "Bags", "annual_volume": 90},
-    {"code": "PKG-022", "name": "VCI Anti-Rust Poly Envelopes (18x24 in)", "uom": "Piece", "base_rate": 28.00, "category": "Bags", "annual_volume": 250},
-    {"code": "PKG-023", "name": "Thermal Barcode Labels 4x6 in (1000/roll)", "uom": "Roll", "base_rate": 290.00, "category": "Labels", "annual_volume": 200},
-    {"code": "PKG-024", "name": "Fragile Advisory Stickers (Roll of 500)", "uom": "Roll", "base_rate": 180.00, "category": "Labels", "annual_volume": 150},
-    {"code": "PKG-025", "name": "Silica Gel Desiccant Pouches 50g (Pack 100)", "uom": "Kg", "base_rate": 140.00, "category": "Protection", "annual_volume": 300},
+    {"code": "PKG-022", "name": "VCI Anti-Rust Poly Envelopes (18x24 in)", "uom": "Piece", "base_rate": 28.00, "category": "Bags", "annual_volume": 260},
+    {"code": "PKG-023", "name": "Thermal Barcode Labels 4x6 in (1000/roll)", "uom": "Roll", "base_rate": 290.00, "category": "Labels", "annual_volume": 210},
+    {"code": "PKG-024", "name": "Fragile Advisory Stickers (Roll of 500)", "uom": "Roll", "base_rate": 180.00, "category": "Labels", "annual_volume": 145},
+    {"code": "PKG-025", "name": "Silica Gel Desiccant Pouches 50g (Pack 100)", "uom": "Kg", "base_rate": 140.00, "category": "Protection", "annual_volume": 280},
     {"code": "PKG-026", "name": "Inflatable Air Cushion Bags (Roll of 1500)", "uom": "Roll", "base_rate": 1600.00, "category": "Cushioning", "annual_volume": 85},
-    {"code": "PKG-027", "name": "Corrugated Grid Divider Inserts (12-Cell)", "uom": "Piece", "base_rate": 25.00, "category": "Cartons", "annual_volume": 350},
-    {"code": "PKG-028", "name": "Self-Adhesive Packing List Envelopes A5", "uom": "Pack", "base_rate": 210.00, "category": "Labels", "annual_volume": 180},
+    {"code": "PKG-027", "name": "Corrugated Grid Divider Inserts (12-Cell)", "uom": "Piece", "base_rate": 25.00, "category": "Cartons", "annual_volume": 330},
+    {"code": "PKG-028", "name": "Self-Adhesive Packing List Envelopes A5", "uom": "Pack", "base_rate": 210.00, "category": "Labels", "annual_volume": 185},
     {"code": "PKG-029", "name": "Bubble Lined Kraft Mailers #4 (10x15 in)", "uom": "Piece", "base_rate": 16.50, "category": "Bags", "annual_volume": 450},
     {"code": "PKG-030", "name": "Biodegradable Loose Fill Peanuts (10 cu ft)", "uom": "Pack", "base_rate": 780.00, "category": "Cushioning", "annual_volume": 65},
 ]
@@ -175,16 +175,32 @@ def _wrap_text(draw: ImageDraw.ImageDraw, text: str, font: ImageFont.ImageFont, 
     return lines
 
 
+def _dedupe_volume(val: int, used: set[int], lo: int = 50, hi: int = 500) -> int:
+    """Return a unique integer volume within [lo, hi] closest to `val`."""
+    clamped = max(lo, min(hi, val))
+    if clamped not in used:
+        used.add(clamped)
+        return clamped
+    for offset in range(1, hi - lo + 1):
+        for cand in (clamped + offset, clamped - offset):
+            if lo <= cand <= hi and cand not in used:
+                used.add(cand)
+                return cand
+    used.add(clamped)
+    return clamped
+
+
 def generate_random_base_skus() -> List[Dict[str, Any]]:
-    """Generate randomized base pricing and demand volumes (50-500) for the SKU catalog."""
+    """Generate randomized base pricing and unique demand volumes (50-500) for the SKU catalog."""
     randomized = []
+    used_vols: set[int] = set()
     for item in DEFAULT_PACKAGING_SKUS:
         sku = dict(item)
         price_factor = random.uniform(0.90, 1.12)
         sku["base_rate"] = round(item["base_rate"] * price_factor, 2)
         vol_factor = random.uniform(0.85, 1.15)
-        new_vol = int(item["annual_volume"] * vol_factor)
-        sku["annual_volume"] = max(50, min(500, new_vol))
+        new_vol = int(round(item["annual_volume"] * vol_factor))
+        sku["annual_volume"] = _dedupe_volume(new_vol, used_vols, 50, 500)
         randomized.append(sku)
     return randomized
 
@@ -233,15 +249,18 @@ def apply_user_feedback(skus: List[Dict[str, Any]], feedback_text: str = "") -> 
         if any(kw in fb for kw in keywords)
     }
 
+    used_vols: set[int] = set()
     for s in modified_skus:
         applies = (not matched_categories) or (s.get("category") in matched_categories)
         if not applies:
+            s["annual_volume"] = _dedupe_volume(int(s["annual_volume"]), used_vols, 50, 500)
             continue
         if is_volume and not any(w in fb for w in ["price", "rate", "cost", "discount"]):
             new_vol = int(round(s["annual_volume"] * rate_factor))
-            s["annual_volume"] = max(50, min(500, new_vol))
+            s["annual_volume"] = _dedupe_volume(new_vol, used_vols, 50, 500)
         else:
             s["base_rate"] = round(max(0.01, s["base_rate"] * rate_factor), 2)
+            s["annual_volume"] = _dedupe_volume(int(s["annual_volume"]), used_vols, 50, 500)
 
     return modified_skus
 

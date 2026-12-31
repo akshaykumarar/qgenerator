@@ -129,6 +129,11 @@ class RfxLineItem(BaseModel):
     is_printed: bool = False
     is_die_cut: bool = False
     nominal_weight_kg: Optional[Decimal] = Field(default=None, gt=0)
+    pack_size: Optional[int] = Field(
+        default=None,
+        gt=0,
+        description="Units per pack/bundle when the SKU is packaged or specified as 'Pack of N'.",
+    )
     annual_qty: int = Field(gt=0)
     uom: str = "Piece"
     category_tags: List[str] = Field(default_factory=list)

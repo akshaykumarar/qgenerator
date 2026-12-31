@@ -99,8 +99,13 @@ def build_adversarial_suite(
     amd_fname = f"amendment_{slug}.eml"
     amd_path = os.path.join(adv_dir, amd_fname)
     amd_item = changed_targets[0] if changed_targets else (baseline_quote_lines[0] if baseline_quote_lines else None)
-    amd_code = amd_item["item_code"] if amd_item else "CP-001"
-    old_p = amd_item.get("raw_price_numeric") if amd_item else Decimal("20.00")
+    amd_code = amd_item["item_code"] if amd_item else (rfx.line_items[0].item_code if rfx.line_items else "CP-001")
+    rfx_ref_map = {it.item_code: it.reference_base_inr_per_piece for it in rfx.line_items}
+    old_p = (
+        amd_item.get("raw_price_numeric")
+        if (amd_item and amd_item.get("raw_price_numeric") is not None)
+        else rfx_ref_map.get(amd_code, Decimal("25.00"))
+    )
     new_p = q_display(D(old_p) * Decimal("0.91")) if old_p is not None else Decimal("18.00")
     amd_body = "\n".join([
         f"From: {target_vendor.contact_name} <{target_vendor.email}>",

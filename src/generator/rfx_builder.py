@@ -33,8 +33,10 @@ from src.generator.presets import (
     DELIVERY_OFFICES,
     STANDARD_QUESTIONNAIRE,
     TRADE_QUANTITIES,
+    estimate_realistic_ref_price_inr,
+    extract_pack_size_from_text,
     get_default_sku_count,
-    snap_to_trade_number,
+    pick_unique_trade_quantity,
 )
 from src.generator.pricing_math import D, q_display
 from src.models.rfx_benchmark_schemas import (
@@ -57,7 +59,11 @@ def resolve_delivery_office(config: GenerationConfig) -> DeliveryOffice:
     return DELIVERY_OFFICES.get(config.delivery_office_code, DELIVERY_OFFICES["BLR-HQ"])
 
 
-def _apply_feedback_to_lines(items: List[RfxLineItem], feedback_prompt: str) -> List[RfxLineItem]:
+def _apply_feedback_to_lines(
+    items: List[RfxLineItem],
+    feedback_prompt: str,
+    rng: Optional[random.Random] = None,
+) -> List[RfxLineItem]:
     """Deterministically nudge baseline anchor prices/quantities from informal feedback."""
     fb = feedback_prompt.lower().strip()
     if not fb:
@@ -73,6 +79,7 @@ def _apply_feedback_to_lines(items: List[RfxLineItem], feedback_prompt: str) -> 
         return items
 
     factor = (Decimal("1") + pct) if is_up else max(Decimal("0.20"), Decimal("1") - pct)
+    gen = rng or random.Random(42)
 
     tag_keywords = {
         "corrugated_3ply": ["3-ply", "3 ply", "3ply"],
@@ -85,15 +92,24 @@ def _apply_feedback_to_lines(items: List[RfxLineItem], feedback_prompt: str) -> 
     }
     matched_tags = {tag for tag, kws in tag_keywords.items() if any(kw in fb for kw in kws)}
 
+    used_qtys: set[int] = set()
     updated: List[RfxLineItem] = []
     for item in items:
         copy = item.model_copy(deep=True)
         applies = (not matched_tags) or bool(matched_tags.intersection(set(copy.category_tags)))
         if applies:
             if is_qty and not any(w in fb for w in ("price", "rate", "cost")):
-                copy.annual_qty = snap_to_trade_number(float(D(copy.annual_qty) * factor), TRADE_QUANTITIES)
+                scaled = float(D(copy.annual_qty) * factor)
+                copy.annual_qty = pick_unique_trade_quantity(
+                    scaled, used_qtys, gen, choices=TRADE_QUANTITIES, low_factor=0.8, high_factor=1.25
+                )
             else:
                 copy.reference_base_inr_per_piece = q_display(copy.reference_base_inr_per_piece * factor)
+        else:
+            if copy.annual_qty in used_qtys:
+                copy.annual_qty = pick_unique_trade_quantity(float(copy.annual_qty), used_qtys, gen)
+            else:
+                used_qtys.add(copy.annual_qty)
         updated.append(copy)
     return updated
 
@@ -188,14 +204,40 @@ def build_new_rfx(
     )
 
     line_items: List[RfxLineItem] = []
+    used_qtys: set[int] = set()
     if ai_skus:
         for idx, raw in enumerate(ai_skus[:sku_count], start=1):
-            qty = snap_to_trade_number(float(raw.get("annual_qty", 1000)), TRADE_QUANTITIES)
+            desc = str(raw.get("description") or f"{config.category} Item {idx}")
+            uom = str(raw.get("uom") or "Piece")
+            pack_sz = raw.get("pack_size") or extract_pack_size_from_text(desc)
+            raw_qty_val = raw.get("annual_qty")
+            target_qty = float(raw_qty_val) if raw_qty_val else float(rng.choice([500, 1000, 2500, 5000, 10000]))
+            qty = pick_unique_trade_quantity(target_qty, used_qtys, rng)
+            wt_val = D(raw["nominal_weight_kg"]) if raw.get("nominal_weight_kg") else None
+            raw_ref = raw.get("ref_inr")
+            if raw_ref not in (None, "", 0, "0"):
+                ref_price = q_display(D(raw_ref))
+            else:
+                ref_price = estimate_realistic_ref_price_inr(
+                    description=desc,
+                    ply=raw.get("ply"),
+                    uom=uom,
+                    length_mm=raw.get("length_mm"),
+                    width_mm=raw.get("width_mm"),
+                    height_mm=raw.get("height_mm"),
+                    flute_type=raw.get("flute_type"),
+                    gsm_label=raw.get("gsm_label"),
+                    nominal_weight_kg=wt_val,
+                    is_printed=bool(raw.get("is_printed", False)),
+                    is_die_cut=bool(raw.get("is_die_cut", False)),
+                    pack_size=int(pack_sz) if pack_sz else None,
+                    rng=rng,
+                )
             line_items.append(
                 RfxLineItem(
                     line_number=idx,
                     item_code=str(raw.get("item_code") or f"ITM-{idx:03d}"),
-                    description=str(raw.get("description") or f"{config.category} Item {idx}"),
+                    description=desc,
                     ply=raw.get("ply"),
                     length_mm=raw.get("length_mm"),
                     width_mm=raw.get("width_mm"),
@@ -206,12 +248,13 @@ def build_new_rfx(
                     print_spec=raw.get("print_spec"),
                     is_printed=bool(raw.get("is_printed", False)),
                     is_die_cut=bool(raw.get("is_die_cut", False)),
-                    nominal_weight_kg=D(raw["nominal_weight_kg"]) if raw.get("nominal_weight_kg") else None,
+                    nominal_weight_kg=wt_val,
+                    pack_size=int(pack_sz) if pack_sz else None,
                     annual_qty=qty,
-                    uom=str(raw.get("uom") or "Piece"),
+                    uom=uom,
                     category_tags=list(raw.get("category_tags") or ["paper_products"]),
                     hsn_code=str(raw.get("hsn_code") or "48191010"),
-                    reference_base_inr_per_piece=q_display(D(raw.get("ref_inr", 25))),
+                    reference_base_inr_per_piece=ref_price,
                 )
             )
     else:
@@ -228,6 +271,8 @@ def build_new_rfx(
         for idx, s in enumerate(chosen, start=1):
             jitter = D(str(round(rng.uniform(0.95, 1.06), 3)))
             ref_price = q_display(s["ref_inr"] * jitter)
+            qty = pick_unique_trade_quantity(float(s["annual_qty"]), used_qtys, rng)
+            pack_sz = s.get("pack_size") or extract_pack_size_from_text(s["description"])
             line_items.append(
                 RfxLineItem(
                     line_number=idx,
@@ -244,7 +289,8 @@ def build_new_rfx(
                     is_printed=s["is_printed"],
                     is_die_cut=s["is_die_cut"],
                     nominal_weight_kg=s["nominal_weight_kg"],
-                    annual_qty=s["annual_qty"],
+                    pack_size=pack_sz,
+                    annual_qty=qty,
                     uom=s["uom"],
                     category_tags=list(s["category_tags"]),
                     hsn_code=s["hsn_code"],
@@ -253,7 +299,7 @@ def build_new_rfx(
             )
 
     if config.feedback_prompt:
-        line_items = _apply_feedback_to_lines(line_items, config.feedback_prompt)
+        line_items = _apply_feedback_to_lines(line_items, config.feedback_prompt, rng=rng)
 
     historical = _build_historical_prices(line_items, rng, issue_dt)
     questionnaire = [q.model_copy(deep=True) for q in STANDARD_QUESTIONNAIRE]
@@ -309,12 +355,105 @@ def _norm_key(k: str) -> str:
     return re.sub(r"[^a-z0-9]", "", k.lower())
 
 
+_UOM_MAP = {
+    "pc": "Piece", "pcs": "Piece", "piece": "Piece", "pieces": "Piece",
+    "unit": "Piece", "units": "Piece", "box": "Piece", "boxes": "Piece",
+    "roll": "Roll", "rolls": "Roll",
+    "pack": "Pack", "packs": "Pack", "pkt": "Pack", "pkts": "Pack", "bundle": "Pack", "bundles": "Pack",
+    "set": "Set", "sets": "Set",
+    "kg": "Kg", "kgs": "Kg",
+    "m": "Metre", "mtr": "Metre", "meter": "Metre", "metre": "Metre", "metres": "Metre", "meters": "Metre",
+}
+
+
+def _parse_plain_text_line(line: str, idx: int) -> Dict[str, Any]:
+    """Parse an unstructured plain-text RFx line, separating 'Pack of N' from actual order qty."""
+    desc = line.strip()[:160]
+    pack_size = extract_pack_size_from_text(desc)
+
+    # Remove pack/bundle phrases before scanning for order qty so 'Pack of 25' is never read as qty=25
+    scrubbed = re.sub(
+        r"\b(?:pack|pkt|packet|bundle|box|carton)\s+of\s+\d{1,5}\b",
+        "",
+        desc,
+        flags=re.IGNORECASE,
+    )
+    scrubbed = re.sub(
+        r"\b\d{1,5}\s*(?:pcs?|pieces?|bags?|labels?|units?)\s*/\s*(?:pack|pkt|bundle|roll|box)\b",
+        "",
+        scrubbed,
+        flags=re.IGNORECASE,
+    )
+
+    qty_val: Optional[int] = None
+    uom_val = "Piece"
+    m_explicit = re.search(
+        r"\b(?:qty|quantity|vol|volume)\s*[:=\-]?\s*(\d{1,3}(?:,\d{3})+|\d+)\s*([a-zA-Z]+)?\b",
+        scrubbed,
+        flags=re.IGNORECASE,
+    )
+    m_unit = re.search(
+        r"(\d{1,3}(?:,\d{3})+|\d+)\s*(pcs?|pieces?|units?|boxes?|rolls?|packs?|pkts?|bundles?|sets?|kgs?|metres?|meters?|mtr)\b",
+        scrubbed,
+        flags=re.IGNORECASE,
+    )
+    match = m_explicit or m_unit
+    if match:
+        qty_raw = match.group(1).replace(",", "")
+        if qty_raw.isdigit() and int(qty_raw) > 0:
+            qty_val = int(qty_raw)
+        unit_tok = (match.group(2) or "").lower()
+        if unit_tok in _UOM_MAP:
+            uom_val = _UOM_MAP[unit_tok]
+
+    row: Dict[str, Any] = {
+        "item_code": f"EXT-{idx:03d}",
+        "description": desc,
+        "uom": uom_val,
+    }
+    if qty_val is not None:
+        row["annual_qty"] = qty_val
+    if pack_size is not None:
+        row["pack_size"] = pack_size
+    return row
+
+
 def _parse_rows_to_line_items(
     rows: List[Dict[str, Any]],
     warnings: List[str],
+    rng: Optional[random.Random] = None,
 ) -> List[RfxLineItem]:
-    """Normalize heterogeneous dict rows (from JSON, CSV, Markdown, or Excel) to RfxLineItem."""
+    """Normalize heterogeneous dict rows to RfxLineItem.
+
+    Preserves explicit user-supplied quantities verbatim. Only synthesizes unique random
+    natural trade quantities (and realistic category-based reference prices) when absent.
+    """
+    gen = rng or random.Random()
+    # First reserve all valid explicit quantities so synthesized defaults never collide with them
+    used_qtys: set[int] = set()
+    explicit_qtys: Dict[int, int] = {}
+    for idx, row in enumerate(rows, start=1):
+        nmap = {_norm_key(str(k)): v for k, v in row.items() if k is not None}
+        raw_qty = (
+            nmap.get("annualqty") if nmap.get("annualqty") not in (None, "") else
+            nmap.get("qty") if nmap.get("qty") not in (None, "") else
+            nmap.get("quantity") if nmap.get("quantity") not in (None, "") else
+            nmap.get("annualvolume") if nmap.get("annualvolume") not in (None, "") else
+            nmap.get("boqqty")
+        )
+        if raw_qty not in (None, ""):
+            try:
+                q_int = int(float(str(raw_qty).replace(",", "").strip()))
+                if q_int > 0:
+                    explicit_qtys[idx] = q_int
+                    used_qtys.add(q_int)
+            except (ValueError, TypeError):
+                pass
+
+    synthesized_qty_count = 0
+    estimated_price_count = 0
     items: List[RfxLineItem] = []
+
     for idx, row in enumerate(rows, start=1):
         nmap = {_norm_key(str(k)): v for k, v in row.items() if k is not None}
         code = str(
@@ -325,26 +464,27 @@ def _parse_rows_to_line_items(
             nmap.get("description") or nmap.get("itemdescription") or nmap.get("name")
             or nmap.get("item") or nmap.get("spec") or code
         ).strip()
-        raw_qty = (
-            nmap.get("annualqty") or nmap.get("qty") or nmap.get("quantity")
-            or nmap.get("annualvolume") or nmap.get("boqqty") or 100
-        )
-        try:
-            qty = max(1, int(float(str(raw_qty).replace(",", "").strip())))
-        except (ValueError, TypeError):
-            qty = 100
-            warnings.append(f"Row {idx} ({code}): invalid qty '{raw_qty}', defaulted to 100.")
+
+        if idx in explicit_qtys:
+            qty = explicit_qtys[idx]
+        else:
+            target = float(gen.choice([250, 500, 1000, 2500, 5000, 10000]))
+            qty = pick_unique_trade_quantity(target, used_qtys, gen, low_factor=0.3, high_factor=2.5)
+            synthesized_qty_count += 1
+
         uom = str(nmap.get("uom") or nmap.get("unit") or "Piece").strip()
-        raw_base = (
-            nmap.get("referencebaseinrperpiece") or nmap.get("baseline")
-            or nmap.get("baserate") or nmap.get("targetprice") or nmap.get("estprice")
-        )
-        try:
-            ref_inr = q_display(D(str(raw_base).replace("₹", "").replace("INR", "").replace(",", "").strip())) if raw_base else Decimal("50.00")
-            if ref_inr <= 0:
-                ref_inr = Decimal("50.00")
-        except Exception:
-            ref_inr = Decimal("50.00")
+        raw_pack = nmap.get("packsize") or nmap.get("bundle") or nmap.get("bundlesize") or nmap.get("perpack")
+        pack_size: Optional[int] = None
+        if raw_pack not in (None, "", "null", "None"):
+            try:
+                ps_int = int(float(str(raw_pack).replace(",", "").strip()))
+                if ps_int > 0:
+                    pack_size = ps_int
+            except (ValueError, TypeError):
+                pack_size = None
+        if pack_size is None:
+            pack_size = extract_pack_size_from_text(desc)
+
         raw_w = nmap.get("nominalweightkg") or nmap.get("weightkg")
         weight = None
         if raw_w not in (None, "", "null", "None"):
@@ -373,26 +513,74 @@ def _parse_rows_to_line_items(
         elif m_ply:
             ply_val = int(m_ply.group(1))
 
+        length_mm = int(nmap["lengthmm"]) if str(nmap.get("lengthmm", "")).isdigit() else None
+        width_mm = int(nmap["widthmm"]) if str(nmap.get("widthmm", "")).isdigit() else None
+        height_mm = int(nmap["heightmm"]) if str(nmap.get("heightmm", "")).isdigit() else None
+        flute_type = str(nmap["flutetype"]) if nmap.get("flutetype") else None
+        gsm_label = str(nmap["gsmlabel"]) if nmap.get("gsmlabel") else None
+        is_printed = bool(nmap.get("isprinted", "print" in desc.lower()))
+        is_die_cut = bool(nmap.get("isdiecut", "die" in desc.lower()))
+
+        raw_base = (
+            nmap.get("referencebaseinrperpiece") or nmap.get("baseline")
+            or nmap.get("baserate") or nmap.get("targetprice") or nmap.get("estprice")
+        )
+        ref_inr: Optional[Decimal] = None
+        if raw_base not in (None, ""):
+            try:
+                parsed_ref = q_display(D(str(raw_base).replace("₹", "").replace("INR", "").replace(",", "").strip()))
+                if parsed_ref > 0:
+                    ref_inr = parsed_ref
+            except Exception:
+                ref_inr = None
+        if ref_inr is None:
+            ref_inr = estimate_realistic_ref_price_inr(
+                description=desc,
+                ply=ply_val,
+                uom=uom,
+                length_mm=length_mm,
+                width_mm=width_mm,
+                height_mm=height_mm,
+                flute_type=flute_type,
+                gsm_label=gsm_label,
+                nominal_weight_kg=weight,
+                is_printed=is_printed,
+                is_die_cut=is_die_cut,
+                pack_size=pack_size,
+                rng=gen,
+            )
+            estimated_price_count += 1
+
         items.append(
             RfxLineItem(
                 line_number=int(nmap.get("linenumber") or idx),
                 item_code=code,
                 description=desc,
                 ply=ply_val,
-                length_mm=int(nmap["lengthmm"]) if str(nmap.get("lengthmm", "")).isdigit() else None,
-                width_mm=int(nmap["widthmm"]) if str(nmap.get("widthmm", "")).isdigit() else None,
-                height_mm=int(nmap["heightmm"]) if str(nmap.get("heightmm", "")).isdigit() else None,
-                flute_type=str(nmap["flutetype"]) if nmap.get("flutetype") else None,
-                gsm_label=str(nmap["gsmlabel"]) if nmap.get("gsmlabel") else None,
-                is_printed=bool(nmap.get("isprinted", "print" in desc.lower())),
-                is_die_cut=bool(nmap.get("isdiecut", "die" in desc.lower())),
+                length_mm=length_mm,
+                width_mm=width_mm,
+                height_mm=height_mm,
+                flute_type=flute_type,
+                gsm_label=gsm_label,
+                is_printed=is_printed,
+                is_die_cut=is_die_cut,
                 nominal_weight_kg=weight,
+                pack_size=pack_size,
                 annual_qty=qty,
                 uom=uom,
                 category_tags=tags,
                 hsn_code=str(nmap.get("hsncode") or "48191010"),
                 reference_base_inr_per_piece=ref_inr,
             )
+        )
+
+    if synthesized_qty_count:
+        warnings.append(
+            f"Assigned unique random trade quantities to {synthesized_qty_count} line(s) missing explicit qty."
+        )
+    if estimated_price_count:
+        warnings.append(
+            f"Estimated realistic INR reference prices for {estimated_price_count} line(s) without baseline pricing."
         )
     return items
 
@@ -416,8 +604,10 @@ def _parse_markdown_or_pipe_table(text: str) -> List[Dict[str, Any]]:
 def parse_existing_rfx(
     config: GenerationConfig,
     raw_bytes: Optional[bytes] = None,
+    rng: Optional[random.Random] = None,
 ) -> RfxPackage:
     """Parse an existing RFx provided as JSON, Markdown, CSV, XLSX, DOCX, PDF, or plain text."""
+    gen = rng or (random.Random(config.seed) if config.seed is not None else random.Random())
     office = resolve_delivery_office(config)
     warnings: List[str] = []
     fname = (config.existing_rfx_filename or "").lower()
@@ -532,17 +722,24 @@ def parse_existing_rfx(
         parsed_questions = _extract_questions_from_text(raw_text)
 
     if not parsed_rows:
-        warnings.append("No structured line items detected; parsed plain text lines or fell back to 5 placeholder items.")
+        warnings.append("No structured table detected; parsed plain-text lines (keeping any inline qty/pack specs).")
         fallback_lines = [ln.strip() for ln in raw_text.splitlines() if ln.strip() and "?" not in ln]
         if fallback_lines:
-            parsed_rows = [{"item_code": f"EXT-{i+1:03d}", "description": ln[:120], "annual_qty": 100, "uom": "Piece"} for i, ln in enumerate(fallback_lines)]
+            parsed_rows = [_parse_plain_text_line(ln, i + 1) for i, ln in enumerate(fallback_lines)]
         else:
             parsed_rows = [
-                {"item_code": s["item_code"], "description": s["description"], "annual_qty": s["annual_qty"], "uom": s["uom"], "ref_inr": str(s["ref_inr"])}
+                {
+                    "item_code": s["item_code"],
+                    "description": s["description"],
+                    "annual_qty": s["annual_qty"],
+                    "uom": s["uom"],
+                    "pack_size": s.get("pack_size"),
+                    "ref_inr": str(s["ref_inr"]),
+                }
                 for s in CORRUGATED_PACKAGING_SEED[:5]
             ]
 
-    line_items = _parse_rows_to_line_items(parsed_rows, warnings)
+    line_items = _parse_rows_to_line_items(parsed_rows, warnings, rng=gen)
     if not parsed_questions:
         warnings.append("No questions detected in uploaded RFx; attached the standard 10-question set.")
         parsed_questions = [q.model_copy(deep=True) for q in STANDARD_QUESTIONNAIRE]
@@ -653,7 +850,7 @@ def write_standard_template_xlsx(rfx: RfxPackage, out_path: str) -> bytes:
             it.line_number, it.item_code, it.description, it.ply or "", dims, fg,
             float(it.nominal_weight_kg) if it.nominal_weight_kg is not None else "",
             it.annual_qty, it.uom, it.hsn_code,
-            "", "", "", "", "", "", "", "",
+            "", "", "", it.pack_size or "", "", "", "", "",
         ])
     widths = [8, 12, 46, 6, 16, 22, 14, 12, 8, 12, 14, 10, 16, 10, 15, 10, 15, 24]
     for col_i, w in enumerate(widths, start=1):

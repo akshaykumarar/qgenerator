@@ -1,35 +1,43 @@
 # RFx Quote Dataset Studio
 
-A realistic B2B procurement RFx and heterogeneous vendor quotation generator built for **Streamlit** (with CLI support). Generates clean RFx packages, **multi-artifact vendor response packets** spanning corporate templates down to old-school local wholesalers (emails, Excel, PDF, Word, good/bad/combo rate-card photos, valid/expired certificates), isolated adversarial fixtures, and strictly separated exact-`Decimal` ground truth.
+A realistic B2B procurement RFx and vendor quotation generator built for **Streamlit**, **CLI**, **FastAPI**, and **MCP**. Produces clean RFx packages, multi-artifact vendor response packets, isolated adversarial fixtures, and strictly separated exact-`Decimal` ground truth.
 
 ---
 
-## Key Features
+## Key Capabilities
 
-1. **Two Dynamic RFx Input Modes**
-   - **Generate Brand-New RFx:** Category-based default SKU counts using **natural B2B trade numbers only** (`10, 12 [dozen], 15, 20, 25, 30, 50` — never odd primes like `17` or `23`), delivery office presets (Bangalore HQ, Mysore, Mumbai, Chennai), FY2025-26 historical anchors (3–5 new SKUs with no history, 1–2 with differing `last_quoted` vs `last_awarded`), 10-question compliance questionnaire, and a 4-tab `standard_template.xlsx`.
-   - **Use My Existing RFx (Optional):** Upload or paste JSON, CSV, Markdown table, `.xlsx`, `.docx`, `.pdf`, or plain text with **any SKU count** (fewer, equal, or more than 25 — no 20-line truncation). Parsed RFx state persists across Steps 1–4 via durable non-widget session keys (with a **Clear RFx** button and Step 3 guard against accidental fallback). Embedded questions are answered per vendor using **AI** (styled to each vendor's archetype) with deterministic persona fallback when offline.
+### 1. RFx Generation & Input Parsing
+- **Generate Brand-New RFx:**
+  - Uses category-based natural B2B SKU counts (`10, 12, 15, 20, 25, 30, 50` — no odd primes).
+  - Assigns every SKU a **random, strictly unique** `annual_qty` from a 116-value trade pool (multiples of `10`, `12`, or `25`), jittered within each SKU’s realistic scale band (`0.4×–2.0×` of seed qty) and deterministic per `seed`.
+  - Ships calibrated Indian B2B corrugated & packaging baseline prices (`₹68–₹95/kg` plain corrugated board, higher for print/die-cut/specialty items) plus FY2025-26 historical anchors (3–5 new SKUs with no history, 1–2 with differing `last_quoted` vs `last_awarded`), a 10-question compliance questionnaire, and a 4-tab `standard_template.xlsx`.
+- **Use My Existing RFx (Optional):**
+  - Accepts JSON, CSV, Markdown table, `.xlsx`, `.docx`, `.pdf`, or plain text with **any SKU count** (no 20-line cap).
+  - **Preserves explicit user-supplied quantities verbatim** — including inline plain-text expressions like `"5000 pcs"` or `"qty: 2,500"`.
+  - Extracts `"Pack of N"` / `"N pcs/pack"` into `pack_size` without confusing bundle size with order quantity.
+  - Synthesizes unique random trade quantities and category-realistic INR reference prices **only** for lines missing explicit qty/pricing (never flat `100` or `₹50.00`).
+  - Persists parsed state across Steps 1–4 via durable non-widget session keys (with **Clear RFx** and a Step 3 empty-input guard).
 
-2. **Single Fixed Vendor Registry (`10` Hardcoded Suppliers)**
-   - Defined in one file: [vendor_registry.py](file:///Users/akshaykumar/code/qgenerator/src/generator/vendor_registry.py) (`DEFAULT_VENDOR_COUNT = 5`).
-   - Covers same-state, interstate, and international suppliers across `systematic_corporate`, `mid_tier_distributor`, `old_school_wholesaler`, `print_shop_ratecard`, and `international_exporter`.
-   - Usual runs reuse fixed vendors; brand-new vendors are synthesized **only** when toggled (or for overflow beyond 10). Rough internal buyer notes stay strictly separate.
+### 2. Vendor Packets & Output Mix
+- **Single Fixed Vendor Registry (`10` suppliers):** Defined in [vendor_registry.py](file:///Users/akshaykumar/code/qgenerator/src/generator/vendor_registry.py) (`DEFAULT_VENDOR_COUNT = 5`). Synthesizes brand-new vendors only on demand or overflow beyond 10. Buyer internal notes stay strictly separated.
+- **Non-AI Auto-Mix (Default without active API key):** Generates **structured Excel (`.xlsx`), vector PDF (`.pdf`), and clean inline email text (`.eml`)** only — no images or Word docs.
+- **AI / Custom Output Mix:** Unlocks all 8 packet formats (`standard_excel_template`, `messy_excel_plus_email`, `clean_pdf_bundle`, `good_email_inline`, `bad_email_with_images`, `rate_card_pdf_or_photo`, `word_prose_bundle`, `combo_everything`), image quality controls (`random` / `good` / `bad` / `combo`), and persona-styled AI Q&A.
+- **Commercial Realism:**
+  - `pack_size` and `moq` stay bounded by `annual_qty`; `uom == "Pack"` items (e.g., `CP-029`, Pack of 100) are never double-multiplied on `per_pack` quotes.
+  - Corrugated rate-card rules stay consistent across image, docx, and email renderers (`3-Ply Plain ₹68/kg | 5-Ply Plain ₹72/kg | Printed +₹6/kg | Die-Cut +₹8/kg`).
+  - Hidden stale draft rows scale relative to the quoted line (`~1.18×`) instead of hardcoded placeholders.
+  - Covers the 20 procurement edge cases proportionally (applicable subset in non-AI mode; full coverage with AI/custom formats).
 
-3. **Heterogeneous Multi-Artifact Vendor Packets & Image Realism**
-   - Keep **Random / Auto-Mix** or explicitly choose packet types: `standard_excel_template`, `messy_excel_plus_email`, `clean_pdf_bundle`, `good_email_inline`, `bad_email_with_images`, `rate_card_pdf_or_photo`, `word_prose_bundle`, and `combo_everything`.
-   - Image quality (`random` default, or `good` / `bad` / `combo`): crisp flat scan vs skewed phone photo with uneven shadow, mild blur, JPEG grain, rubber stamp, and handwritten markup.
-   - All **20 messy edge cases** scheduled proportionally (rate-card rules, partial coverage, unit/currency mismatches, buried terms, relative clauses & multi-tag collisions, mixed units, rebates & qty breaks, ambiguous lead/validity, internal conflicts, spec deviations, freight/tolls, stale FX, cert/proof gaps, dupes/`[HIDDEN_ROW]`/subtotal, multi-doc bundle, substitutes, ~10x outliers, v2/amendment/SHA-256 dup, European comma decimals, prompt injection).
+### 3. 4-Step Streamlit Flow & 3 Safe ZIP Bundles
+- **Step 1 — RFx Setup** → **Step 2 — Vendors & Mix** → **Step 3 — Generate & Inspect** (7-stage progress + inline previews) → **Step 4 — Download & Iterate**.
+- Exports three strictly separated ZIPs:
+  1. `RFx_and_Vendor_Packets.zip` — evaluator-safe (`rfx/` + `vendors/vendor_*/` only)
+  2. `Ground_Truth_and_Notes.zip` — scoring-only (`ground_truth/` + `vendors_master_and_notes.json`)
+  3. `Complete_Benchmark_Bundle.zip` — full bundle including `adversarial/`
+- Auto-archives prior runs to `vendor_dataset/archive/dataset_YYYYMMDD_HHMMSS_ffffff/`.
 
-4. **Clean 4-Step Streamlit Flow & 3 Safe ZIP Downloads**
-   - **Step 1 — RFx Setup** → **Step 2 — Vendors & Mix** → **Step 3 — Generate & Inspect** (live 7-stage status + email & image previews) → **Step 4 — Download & Iterate**.
-   - Exports **3 strictly separated ZIP bundles**:
-     1. `RFx_and_Vendor_Packets.zip` — evaluator-safe (`rfx/` + `vendors/vendor_*/`, zero buyer notes/ground truth)
-     2. `Ground_Truth_and_Notes.zip` — scoring-only (`ground_truth/` + `vendors_master_and_notes.json`)
-     3. `Complete_Benchmark_Bundle.zip` — everything including `adversarial/`.
-   - Auto-archives prior runs into `vendor_dataset/archive/dataset_YYYYMMDD_HHMMSS_ffffff/`.
-
-5. **Ephemeral Web-UI-Only API Keys (No `.env`)**
-   - Supports **OpenAI** (default: `gpt-6.2-sol`), **Google Gemini**, **OpenRouter**, and **Ollama** (local). No `.env` file or environment variables are read; keys live strictly in session memory and clear on refresh.
+### 4. Ephemeral Web-UI API Keys (No `.env`)
+- Supports **OpenAI** (default: `gpt-6.2-sol`), **Google Gemini**, **OpenRouter**, and **Ollama** (local). Keys stay strictly in session memory and clear on refresh.
 
 ---
 
@@ -40,13 +48,13 @@ source .venv/bin/activate
 .venv/bin/streamlit run app.py
 ```
 
-### CLI Usage
+### CLI
 ```bash
-# Default 5 fixed vendors, random packet mix & image quality
+# Default: 5 fixed vendors, non-AI structured Excel/PDF/email auto-mix
 .venv/bin/python generator.py
 
-# Custom run: 8 brand-new vendors, Mumbai plant, bad photos, deterministic seed
-.venv/bin/python generator.py --num-vendors 8 --new-vendors --office MUM-RO --image-quality bad --seed 2026
+# Deterministic 50-SKU run with custom output types and bad phone photos
+.venv/bin/python generator.py --num-vendors 8 --sku-count 50 --packet-mix standard_excel_template,bad_email_with_images --image-quality bad --seed 2026
 
 # Existing RFx input
 .venv/bin/python generator.py --mode quotes_for_existing_rfx --existing-rfx my_rfx.xlsx --num-vendors 4
@@ -54,40 +62,29 @@ source .venv/bin/activate
 
 ### Tests
 ```bash
-.venv/bin/pytest -v
+.venv/bin/pytest -v 2>&1 | tee artifacts/logs/test_run.log
 ```
-Logs are saved to [artifacts/logs/test_run.log](file:///Users/akshaykumar/code/qgenerator/artifacts/logs/test_run.log) (31/31 passing).
+Current status: **39/39 passing** (logged in [artifacts/logs/test_run.log](file:///Users/akshaykumar/code/qgenerator/artifacts/logs/test_run.log)).
 
 ---
 
 ## Agent-Ready API & MCP Server
 
-Any AI agent (Antigravity, Claude, Cursor, LangGraph, OpenAI tool-calling agents, scripts, or `curl`) can run the generator without clicking through UI widgets.
-
-### 1. Unified Single-Port Server (Streamlit UI at `/` + FastAPI at `/api`)
+### 1. Unified Single-Port Server (UI at `/` + FastAPI at `/api`)
 ```bash
 .venv/bin/python app.py
-# or: .venv/bin/streamlit run app.py
 # or: .venv/bin/uvicorn app:app --host 127.0.0.1 --port 8501
 ```
 - UI: `http://localhost:8501/`
-- Interactive Swagger UI: `http://localhost:8501/api/docs` (uses proxy-safe `./openapi.json`)
-- OpenAPI 3.1 Schema: `http://localhost:8501/api/openapi.json`
-- Health Probe: `http://localhost:8501/api/health`
+- Swagger UI: `http://localhost:8501/api/docs` (proxy-safe `./openapi.json`)
+- OpenAPI 3.1: `http://localhost:8501/api/openapi.json`
+- Health: `http://localhost:8501/api/health`
 
-**Streamlit Community Cloud URLs (bypassing the outer Cloud wrapper iframe):**
-- UI: `https://qgenerator-akshay.streamlit.app/` (click the top-right `</>` button to open Swagger API docs in a new tab via proxy-safe `./api/docs`)
-- Built-in Agent API OpenAPI (JSON): `https://qgenerator-akshay.streamlit.app/~/+/_stcore/agent/openapi.json`
-- Built-in Remote MCP Server (Antigravity / MCP): `https://qgenerator-akshay.streamlit.app/~/+/_stcore/agent/mcp`
-- REST Health Probe: `https://qgenerator-akshay.streamlit.app/~/+/api/health`
-- REST OpenAPI 3.1 Schema: `https://qgenerator-akshay.streamlit.app/~/+/api/openapi.json`
-- REST Interactive Swagger UI: `https://qgenerator-akshay.streamlit.app/~/+/api/docs`
-- REST Presets: `https://qgenerator-akshay.streamlit.app/~/+/api/v1/presets`
+**Streamlit Community Cloud URLs** (use `/~/+/` to bypass Cloud’s outer React shell):
+- UI: `https://qgenerator-akshay.streamlit.app/` (top-right `</>` opens `./api/docs`)
+- Built-in Agent API OpenAPI / Remote MCP: `/~/+/_stcore/agent/openapi.json`, `/~/+/_stcore/agent/mcp`
+- FastAPI: `/~/+/api/health`, `/~/+/api/openapi.json`, `/~/+/api/docs`, `/~/+/api/v1/presets`
 
-> Note: Bare `/api/...` URLs without `/~/+/` are intercepted by Streamlit Community Cloud's own outer React wrapper shell (which calls `/api/v2/user/details` and `/api/v2/subdomain/user/details`), so always use `/~/+/api/...` (and `/~/+/_stcore/agent/...`) when calling the deployed Cloud app directly.
-
-### Remote Antigravity MCP Config (Streamlit Community Cloud)
-With `enableAgentApi = true` in `.streamlit/config.toml`, Antigravity can connect directly to the live deployed app:
 ```json
 {
   "mcpServers": {
@@ -98,67 +95,45 @@ With `enableAgentApi = true` in `.streamlit/config.toml`, Antigravity can connec
 }
 ```
 
-### 2. Headless Standalone API Server (No Streamlit UI)
+### 2. Headless Standalone API
 ```bash
 .venv/bin/python api_server.py --host 127.0.0.1 --port 8000
 ```
-Serves the identical `/api/v1/...`, `/api/docs`, and `/api/openapi.json` routes.
 
-### 3. Domain MCP Server (Antigravity, Claude, Cursor)
+### 3. Domain MCP Server (`stdio` / `streamable-http`)
 ```bash
-# stdio transport (default for local MCP clients)
 .venv/bin/python -m src.api.mcp_server
-
-# Evaluator-only mode (omits get_ground_truth_section tool)
 .venv/bin/python -m src.api.mcp_server --evaluator-only
-
-# Remote Streamable HTTP transport
 .venv/bin/python -m src.api.mcp_server --transport streamable-http --host 127.0.0.1 --port 8001
 ```
-Example `mcp_config.json` entry for Antigravity / Claude / Cursor:
-```json
-{
-  "mcpServers": {
-    "rfx-quote-dataset-studio": {
-      "command": "/Users/akshaykumar/code/qgenerator/.venv/bin/python",
-      "args": ["-m", "src.api.mcp_server"],
-      "cwd": "/Users/akshaykumar/code/qgenerator"
-    }
-  }
-}
-```
-MCP tools exposed: `list_rfx_presets`, `generate_rfx_benchmark`, `get_run_status`, `list_runs`, `get_public_rfx`, `list_evaluator_files`, and `get_ground_truth_section` (omitted when `MCP_ENABLE_SCORING_TOOLS=false` or `--evaluator-only`).
+Tools: `list_rfx_presets`, `generate_rfx_benchmark`, `get_run_status`, `list_runs`, `get_public_rfx`, `list_evaluator_files`, and `get_ground_truth_section` (omitted when `--evaluator-only` / `MCP_ENABLE_SCORING_TOOLS=false`).
 
-### Quick REST Examples
+### REST Examples
 ```bash
-# Discover presets & fixed vendors (buyer notes excluded)
 curl http://localhost:8501/api/v1/presets
 
-# Generate an isolated run synchronously (omit ?wait=true for async 202 polling)
 curl -X POST "http://localhost:8501/api/v1/runs?wait=true" \
   -H "Content-Type: application/json" \
   -d '{"config":{"num_vendors":4,"sku_count":15,"seed":2026}}'
 
-# Download evaluator-safe ZIP (no ground truth / buyer notes / adversarial)
 curl -O http://localhost:8501/api/v1/runs/<run_id>/bundles/evaluator
 ```
 
-### Security & Isolation Controls
-- **Concurrent run isolation:** Every API/MCP run writes to `vendor_dataset/api_runs/<run_id>/` (32-hex UUID), leaving Streamlit's `vendor_dataset/` untouched.
-- **Zero-leakage barrier:** `/api/v1/runs/{run_id}/rfx`, `/files`, and `/bundles/evaluator` never expose `ground_truth/`, `adversarial/`, `vendors_master_and_notes.json`, or `reference_base_inr_per_piece`.
-- **Optional auth:** Set `API_KEY` env var to require `X-API-Key` / `Authorization: Bearer ...` and `SCORING_API_KEY` to require `X-Scoring-Key` on scoring/ground-truth endpoints.
-- **Ephemeral LLM keys:** Pass per request via `X-LLM-API-Key` header only — never saved to `run_manifest.json` or logs.
+### Security & Isolation
+- Concurrent API/MCP runs write to `vendor_dataset/api_runs/<run_id>/` (32-hex UUID), leaving Streamlit’s `./vendor_dataset/` untouched.
+- Evaluator routes never expose `ground_truth/`, `adversarial/`, `vendors_master_and_notes.json`, or `reference_base_inr_per_piece`.
+- Optional `API_KEY` (`X-API-Key` / Bearer) and `SCORING_API_KEY` (`X-Scoring-Key`); per-request `X-LLM-API-Key` stays in memory only.
 
 ---
 
-## Output Structure
+## Output Layout
 ```text
 vendor_dataset/
 ├── rfx/                         # rfx.json, line_items.json, historical_prices.json, questionnaire.json, standard_template.xlsx, org_profile_and_office.json
 ├── vendors/
-│   ├── vendors_master_and_notes.json  # Profiles + SEPARATE rough buyer notes
-│   └── vendor_<N>_<slug>/       # Multi-file quote packet (emails, xlsx, pdf, docx, png/jpg, neutral cert PDFs)
-├── adversarial/                 # revised_v2 xlsx, 1-line email amendment, SHA-256 duplicate, prompt-injection eml
+│   ├── vendors_master_and_notes.json  # Profiles + SEPARATE confidential buyer notes
+│   └── vendor_<N>_<slug>/             # Multi-file quote packet (xlsx / pdf / eml; optional docx & images in AI/custom mode)
+├── adversarial/                 # revised_v2 xlsx, 1-line amendment, SHA-256 dup, prompt-injection eml
 ├── ground_truth/                # line_truth.json, qualification_truth.json, optimal_scenarios.json, manifests
 ├── RFx_and_Vendor_Packets.zip   # Evaluator-safe
 ├── Ground_Truth_and_Notes.zip   # Scoring-only

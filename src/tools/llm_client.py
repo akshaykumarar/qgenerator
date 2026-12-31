@@ -39,9 +39,10 @@ def _extract_json_object(raw_text: str) -> Dict[str, Any]:
 
 
 def _normalize_ai_sku_records(parsed: GeneratedCatalogResponse) -> List[Dict[str, Any]]:
-    """Convert validated GeneratedSKUItem records to normalized generator dicts."""
+    """Convert validated GeneratedSKUItem records to normalized generator dicts with unique volumes."""
     normalized: List[Dict[str, Any]] = []
     seen_codes: set[str] = set()
+    used_vols: set[int] = set()
     for idx, item in enumerate(parsed.skus, start=1):
         code = item.code.strip().upper()
         if not code.startswith("PKG-") or code in seen_codes:
@@ -50,13 +51,24 @@ def _normalize_ai_sku_records(parsed: GeneratedCatalogResponse) -> List[Dict[str
         uom = item.uom.strip().title()
         if uom not in _ALLOWED_UOMS:
             uom = "Piece"
+        vol = max(50, min(500, int(item.annual_volume)))
+        if vol in used_vols:
+            for offset in range(1, 452):
+                for cand in (vol + offset, vol - offset):
+                    if 50 <= cand <= 500 and cand not in used_vols:
+                        vol = cand
+                        break
+                else:
+                    continue
+                break
+        used_vols.add(vol)
         normalized.append({
             "code": code,
             "name": item.name.strip(),
             "uom": uom,
             "base_rate": round(float(item.base_rate), 2),
             "category": item.category.strip(),
-            "annual_volume": max(50, min(500, int(item.annual_volume))),
+            "annual_volume": vol,
         })
     return normalized
 
@@ -178,7 +190,7 @@ Scenario guidance: {guidance}
 
 STRICT CONSTRAINTS:
 - SKU codes must be PKG-001 through PKG-{sku_count:03d}.
-- Each `annual_volume` MUST be an integer between 50 and 500 inclusive.
+- Each `annual_volume` MUST be a UNIQUE integer between 50 and 500 inclusive (no two SKUs may share the same quantity).
 - Each `uom` MUST be one of: "Piece", "Kg", "Metre", "Roll", "Pack", "Set" (include Piece, Kg, and Metre).
 - Each `base_rate` MUST be a positive realistic INR unit price.
 - `vendor_names` must map keys "vendor_1".."vendor_5" to realistic company names (vendor_5 should be an international/export supplier).

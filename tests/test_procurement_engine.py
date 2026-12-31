@@ -56,10 +56,19 @@ def test_reasoning_model_omits_temperature():
 
 
 def test_sku_catalog_order_volumes_and_uoms():
-    """Verify catalog order volumes are constrained to 50-500 units and diverse UOMs exist."""
+    """Verify catalog order volumes are unique integers in 50-500 and diverse UOMs exist."""
+    from src.generator.packaging_generator import generate_random_base_skus
+
+    vols = [sku["annual_volume"] for sku in DEFAULT_PACKAGING_SKUS]
+    assert len(vols) == len(set(vols)), "Default legacy SKUs must have unique annual_volume values"
     for sku in DEFAULT_PACKAGING_SKUS:
         assert 50 <= sku["annual_volume"] <= 500, f"SKU {sku['code']} volume {sku['annual_volume']} outside 50-500 range"
         assert sku["uom"] in ["Piece", "Kg", "Metre", "Roll", "Pack", "Set"], f"Unexpected UOM {sku['uom']}"
+
+    rand_skus = generate_random_base_skus()
+    rand_vols = [sku["annual_volume"] for sku in rand_skus]
+    assert len(rand_vols) == len(set(rand_vols))
+    assert all(50 <= v <= 500 for v in rand_vols)
 
     uom_set = {s["uom"] for s in DEFAULT_PACKAGING_SKUS}
     assert {"Piece", "Kg", "Metre"}.issubset(uom_set)

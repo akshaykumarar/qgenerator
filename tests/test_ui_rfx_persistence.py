@@ -129,12 +129,33 @@ def test_apptest_editing_and_clearing_existing_rfx(tmp_path):
 
 
 def test_plain_text_existing_rfx_preserves_more_than_20_lines():
-    """Plain-text fallback no longer truncates inputs at 20 lines."""
+    """Plain-text fallback preserves >20 lines and gives each unquantified line a unique qty."""
     raw_lines = "\n".join(f"Custom Packaging Line Item #{i}" for i in range(1, 36))
-    cfg = GenerationConfig(mode="quotes_for_existing_rfx", existing_rfx_raw=raw_lines)
+    cfg = GenerationConfig(mode="quotes_for_existing_rfx", existing_rfx_raw=raw_lines, seed=42)
     parsed = parse_existing_rfx(cfg)
     assert len(parsed.line_items) == 35
     assert parsed.line_items[-1].item_code == "EXT-035"
+    qtys = [it.annual_qty for it in parsed.line_items]
+    assert len(qtys) == len(set(qtys)) == 35, "Plain-text fallback must not assign duplicate 100 to every line"
+
+
+def test_plain_text_explicit_qty_pack_size_and_realistic_prices():
+    """Inline user quantities stay exact, 'Pack of N' maps to pack_size, and prices are category-realistic."""
+    raw = "\n".join([
+        "3-Ply RSC Box (Pack of 25) - 500 pcs",
+        "PET Heavy-Duty Strapping Roll - 1200 rolls",
+        "7-Ply Palletized Bulk Gaylord Box",
+        "LDPE Poly Liner Bag",
+    ])
+    parsed = parse_existing_rfx(GenerationConfig(mode="quotes_for_existing_rfx", existing_rfx_raw=raw, seed=7))
+    items = parsed.line_items
+    assert items[0].annual_qty == 500 and items[0].pack_size == 25 and items[0].uom == "Piece"
+    assert items[1].annual_qty == 1200 and items[1].uom == "Roll"
+    # Unquantified lines get distinct random trade quantities (not flat 100)
+    assert items[2].annual_qty != items[3].annual_qty
+    # Estimated prices reflect real product hierarchy (never flat Rs. 50.00)
+    assert items[2].reference_base_inr_per_piece > items[3].reference_base_inr_per_piece * 20
+    assert items[1].reference_base_inr_per_piece > 1000
 
 
 def test_generator_existing_rfx_no_silent_fallback_and_parsed_copy(tmp_path):

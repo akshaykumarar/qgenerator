@@ -26,9 +26,8 @@ from src.generator.doc_renderers import render_vendor_packet
 from src.generator.packet_planner import plan_vendor_packets
 from src.generator.presets import (
     ALL_20_EDGE_CASES,
-    TRADE_MOQS,
-    TRADE_PACK_SIZES,
-    snap_to_trade_number,
+    pick_realistic_moq,
+    pick_realistic_pack_size,
 )
 from src.generator.pricing_math import (
     D,
@@ -340,19 +339,28 @@ def _build_vendor_lines_and_truth(
 
         # Unit basis selection
         unit_basis = "per_piece"
-        pack_size: Optional[int] = None
+        pack_size: Optional[int] = item.pack_size if item.uom.lower() in ("pack", "bundle") else None
+        hidden_pack_size: Optional[int] = None
         if "EC06_MIXED_UNITS_IN_QUOTE" in spec.edge_cases and idx % 3 == 0:
-            unit_basis = mixed_unit_pool[idx % len(mixed_unit_pool)]
+            candidate_basis = mixed_unit_pool[idx % len(mixed_unit_pool)]
+            # Never re-wrap an item whose RFx UOM is already Pack/Bundle (prevents double multiplication)
+            if candidate_basis == "per_pack" and item.uom.lower() in ("pack", "bundle"):
+                candidate_basis = "per_piece"
+            unit_basis = candidate_basis
             flags.append("mixed_unit_vocabulary")
             if unit_basis == "per_pack":
+                real_ps = pick_realistic_pack_size(
+                    item.description, item.uom, item.annual_qty, rng, explicit_pack_size=item.pack_size
+                )
                 if spec.has_missing_pack_size and not missing_pack_used:
                     pack_size = None
+                    hidden_pack_size = real_ps
                     missing_pack_used = True
                     flags.append("unit_ambiguity")
                     status = "ambiguous"
                     notes.append("Quoted per_pack with missing pack size.")
                 else:
-                    pack_size = rng.choice(TRADE_PACK_SIZES)
+                    pack_size = real_ps
                     status = "derived"
 
         # Convert internal INR/pc into raw quoted unit price in vendor currency
@@ -363,8 +371,10 @@ def _build_vendor_lines_and_truth(
         elif unit_basis == "per_1000_pieces":
             raw_inr_for_unit = base_inr_pc * Decimal("1000")
             status = "derived" if status == "stated" else status
-        elif unit_basis == "per_pack":
-            ps = pack_size or 10
+        elif unit_basis == "per_pack" and item.uom.lower() not in ("pack", "bundle"):
+            ps = pack_size or hidden_pack_size or pick_realistic_pack_size(
+                item.description, item.uom, item.annual_qty, rng, explicit_pack_size=item.pack_size
+            )
             raw_inr_for_unit = base_inr_pc * D(ps)
         elif unit_basis == "per_kg":
             from src.generator.pricing_math import derive_box_weight_kg
@@ -457,7 +467,7 @@ def _build_vendor_lines_and_truth(
             flags.append("internal_conflict")
             remarks.append("Verify discount % against cover email")
 
-        moq = rng.choice(TRADE_MOQS)
+        moq = pick_realistic_moq(item.annual_qty, rng)
         public_lines.append({
             "line_number": item.line_number,
             "item_code": item.item_code,
@@ -543,7 +553,7 @@ def generate_benchmark_dataset(
         if parsed_rfx is not None:
             rfx = parsed_rfx.model_copy(deep=True)
         elif config.existing_rfx_raw or existing_rfx_bytes:
-            rfx = parse_existing_rfx(config, raw_bytes=existing_rfx_bytes)
+            rfx = parse_existing_rfx(config, raw_bytes=existing_rfx_bytes, rng=rng)
         else:
             raise ValueError(
                 "Existing RFx mode selected, but no parsed RFx, pasted text, or uploaded file was provided."
@@ -578,9 +588,16 @@ def generate_benchmark_dataset(
         "internal_buyer_notes_STRICTLY_CONFIDENTIAL": [n.model_dump() for n in buyer_notes],
     })
 
+    use_ai = bool(config.use_ai_enrichment and llm_client is not None and getattr(llm_client, "is_available", False))
+
     # STAGE 3: Packet Mix, Image Quality & 20 Edge-Case Planner
-    notify("Stage 3/7: Planning heterogeneous packet mix, image quality & 20 edge cases...", 3)
-    assignments, edge_coverage, deferred_ecs = plan_vendor_packets(vendors, rfx, config, rng)
+    mix_desc = (
+        "heterogeneous packet mix, image quality & 20 edge cases"
+        if (use_ai or config.packet_mix_mode == "custom")
+        else "structured Excel/PDF/email packets & applicable edge cases (non-AI mode)"
+    )
+    notify(f"Stage 3/7: Planning {mix_desc}...", 3)
+    assignments, edge_coverage, deferred_ecs = plan_vendor_packets(vendors, rfx, config, rng, ai_active=use_ai)
 
     fx_map = {r.from_currency: r.rate for r in rfx.header.reference_fx_rates}
     fx_map["INR"] = Decimal("1")
@@ -593,8 +610,6 @@ def generate_benchmark_dataset(
     vendor_quote_cache: Dict[str, List[Dict[str, Any]]] = {}
     vendor_files_cache: Dict[str, List[str]] = {}
     vendor_dir_cache: Dict[str, str] = {}
-
-    use_ai = bool(config.use_ai_enrichment and llm_client is not None and getattr(llm_client, "is_available", False))
 
     for idx, v in enumerate(vendors, start=1):
         spec = assignments[v.vendor_code]

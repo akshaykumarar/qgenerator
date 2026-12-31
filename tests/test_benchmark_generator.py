@@ -45,8 +45,34 @@ def test_natural_trade_numbers_only():
         assert bad not in TRADE_QUANTITIES
 
     assert get_default_sku_count("Corrugated Packaging") in TRADE_SKU_COUNTS
+    qtys = [item["annual_qty"] for item in CORRUGATED_PACKAGING_SEED]
+    assert len(qtys) == len(set(qtys)), "Seed SKUs must have unique annual_qty values"
     for item in CORRUGATED_PACKAGING_SEED:
         assert item["annual_qty"] in TRADE_QUANTITIES, f"Unnatural qty {item['annual_qty']} on {item['item_code']}"
+
+    # Corrugated plain 3/5/7-ply boxes must sit inside a realistic Indian B2B INR/kg band
+    for idx, item in enumerate(CORRUGATED_PACKAGING_SEED, start=1):
+        if item["ply"] in (3, 5, 7) and not item["is_printed"] and not item["is_die_cut"]:
+            r_item = RfxLineItem(
+                line_number=idx,
+                item_code=item["item_code"],
+                description=item["description"],
+                ply=item["ply"],
+                length_mm=item["length_mm"],
+                width_mm=item["width_mm"],
+                height_mm=item["height_mm"],
+                flute_type=item["flute_type"],
+                gsm_label=item["gsm_label"],
+                nominal_weight_kg=item["nominal_weight_kg"],
+                annual_qty=item["annual_qty"],
+                uom=item["uom"],
+                category_tags=item["category_tags"],
+                reference_base_inr_per_piece=item["ref_inr"],
+            )
+            inr_per_kg = item["ref_inr"] / derive_box_weight_kg(r_item)
+            assert Decimal("60") <= inr_per_kg <= Decimal("95"), (
+                f"Unrealistic plain corrugated rate {inr_per_kg:.2f} INR/kg on {item['item_code']}"
+            )
 
 
 def test_fixed_vendor_registry_and_overflow_uniqueness():
@@ -281,3 +307,78 @@ def test_archive_rotation_and_edge_coverage(tmp_path):
 
     r2 = generate_benchmark_dataset(cfg, target_dir=out)
     assert r2.archive_path is not None and os.path.exists(r2.archive_path)
+
+
+@pytest.mark.parametrize("sku_count", [10, 25, 30, 50, 100])
+def test_unique_random_sku_quantities_across_sizes(tmp_path, sku_count):
+    """Every generated SKU receives a strictly unique natural trade quantity for any SKU count."""
+    r_a = generate_benchmark_dataset(
+        GenerationConfig(num_vendors=2, sku_count=sku_count, seed=1001, include_adversarial=False),
+        target_dir=str(tmp_path / f"s_{sku_count}_a"),
+    )
+    r_b = generate_benchmark_dataset(
+        GenerationConfig(num_vendors=2, sku_count=sku_count, seed=2002, include_adversarial=False),
+        target_dir=str(tmp_path / f"s_{sku_count}_b"),
+    )
+    q_a = [it.annual_qty for it in r_a.rfx.line_items]
+    q_b = [it.annual_qty for it in r_b.rfx.line_items]
+    assert len(q_a) == len(set(q_a)) == sku_count
+    assert len(q_b) == len(set(q_b)) == sku_count
+    assert all(q in TRADE_QUANTITIES for q in q_a)
+    assert q_a != q_b, "Different seeds must produce different randomized SKU quantities"
+
+
+def test_feedback_qty_scaling_and_non_ai_packet_restriction(tmp_path):
+    """Feedback qty scaling keeps quantities unique; non-AI auto-mix emits Excel/PDF/email only."""
+    cfg = GenerationConfig(
+        num_vendors=6,
+        sku_count=30,
+        feedback_prompt="increase volume 20%",
+        packet_mix_mode="random",
+        use_ai_enrichment=False,
+        seed=303,
+    )
+    res = generate_benchmark_dataset(cfg, target_dir=str(tmp_path / "non_ai"))
+    qtys = [it.annual_qty for it in res.rfx.line_items]
+    assert len(qtys) == len(set(qtys)) == 30
+
+    allowed_types = {"standard_excel_template", "clean_pdf_bundle", "good_email_inline"}
+    for s in res.vendor_summaries:
+        assert s.packet_type in allowed_types, f"Unexpected non-AI packet type: {s.packet_type}"
+        assert not any(f.lower().endswith((".png", ".jpg", ".jpeg", ".docx")) for f in s.files)
+
+
+def test_realistic_moq_pack_size_and_no_pack_double_multiplication(tmp_path):
+    """MOQs and pack sizes never exceed annual_qty, and uom=='Pack' is never double-multiplied."""
+    cfg = GenerationConfig(
+        num_vendors=5,
+        sku_count=30,
+        packet_mix_mode="custom",
+        selected_packet_types=["messy_excel_plus_email", "standard_excel_template"],
+        seed=808,
+    )
+    res = generate_benchmark_dataset(cfg, target_dir=str(tmp_path / "pack_moq"))
+    item_map = {it.item_code: it for it in res.rfx.line_items}
+    gt_lines = json.load(open(os.path.join(res.output_dir, "ground_truth", "line_truth.json")))
+
+    for gl in gt_lines:
+        item = item_map[gl["item_code"]]
+        if gl["pack_size"] is not None:
+            assert gl["pack_size"] <= item.annual_qty
+        # CP-029 has uom="Pack", pack_size=100, ref ~320 INR — must never jump to ~32,000 INR
+        if item.item_code == "CP-029" and gl["expected_base_inr_per_piece"] is not None:
+            if "outlier" not in gl["expected_flags"]:
+                base = Decimal(gl["expected_base_inr_per_piece"])
+                assert base < Decimal("1000"), f"Pack double-multiplication detected on CP-029: {base}"
+
+    # Verify vendor Excel sheets have realistic MOQs <= annual_qty and no hardcoded Rs. 999.00 draft
+    for s in res.vendor_summaries:
+        if s.packet_type == "messy_excel_plus_email":
+            xlsx_fn = next(f for f in s.files if f.endswith(".xlsx"))
+            wb = openpyxl.load_workbook(os.path.join(res.output_dir, "vendors", s.folder_name, xlsx_fn))
+            ws = wb.active
+            for row in ws.iter_rows(min_row=5, values_only=True):
+                if row and row[0] in item_map and isinstance(row[5], (int, float)):
+                    assert row[5] <= item_map[row[0]].annual_qty
+                if row and row[6] == "[HIDDEN_ROW]":
+                    assert row[3] != "Rs. 999.00"

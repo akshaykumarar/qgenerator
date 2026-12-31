@@ -36,6 +36,13 @@ ALL_PACKET_TYPES: List[PacketType] = [
     "combo_everything",
 ]
 
+# Non-AI auto-mix produces strictly structured Excel, vector PDF, or clean inline email texts.
+NON_AI_PACKET_TYPES: List[PacketType] = [
+    "standard_excel_template",
+    "clean_pdf_bundle",
+    "good_email_inline",
+]
+
 ARCHETYPE_DEFAULT_PACKETS: Dict[VendorArchetype, List[PacketType]] = {
     "systematic_corporate": ["standard_excel_template", "clean_pdf_bundle"],
     "mid_tier_distributor": ["messy_excel_plus_email", "word_prose_bundle", "combo_everything"],
@@ -65,17 +72,21 @@ def _assign_packet_types(
     vendors: List[VendorMasterProfile],
     config: GenerationConfig,
     rng: random.Random,
+    ai_active: bool = False,
 ) -> List[PacketType]:
-    """Assign realistic heterogeneous packet types honoring user overrides or auto-mix."""
+    """Assign realistic packet types honoring explicit overrides and non-AI structured mode.
+
+    When `packet_mix_mode == "random"` and AI is inactive, restricts auto-mix strictly to
+    structured Excel, vector PDF, and clean inline email texts.
+    """
     n = len(vendors)
     if config.packet_mix_mode == "custom" and config.selected_packet_types:
         pool = list(config.selected_packet_types)
         return [pool[i % len(pool)] for i in range(n)]
 
-    # Ensure clean_template_mix uses mostly clean structured files
-    if config.edge_case_profile == "clean_template_mix":
-        clean_pool: List[PacketType] = ["standard_excel_template", "clean_pdf_bundle", "good_email_inline"]
-        return [clean_pool[i % len(clean_pool)] for i in range(n)]
+    # Clean template mix OR non-AI random auto-mix -> structured Excel, PDF, and inline email only
+    if config.edge_case_profile == "clean_template_mix" or not ai_active:
+        return [NON_AI_PACKET_TYPES[i % len(NON_AI_PACKET_TYPES)] for i in range(n)]
 
     chosen: List[PacketType] = []
     # Guarantee at least 1 standard template user
@@ -99,6 +110,7 @@ def plan_vendor_packets(
     rfx: RfxPackage,
     config: GenerationConfig,
     rng: random.Random,
+    ai_active: bool = False,
 ) -> Tuple[Dict[str, VendorEdgeCaseAssignment], Dict[str, List[str]], List[str]]:
     """Create the deterministic edge-case & packet plan for all vendors.
 
@@ -106,7 +118,7 @@ def plan_vendor_packets(
         Tuple of (assignments_by_vendor_code, edge_case_coverage_map, deferred_edge_cases).
     """
     n = len(vendors)
-    packet_types = _assign_packet_types(vendors, config, rng)
+    packet_types = _assign_packet_types(vendors, config, rng, ai_active=ai_active)
     issue_dt = date.fromisoformat(rfx.header.issue_date)
     items = rfx.line_items
     item_codes = [it.item_code for it in items]
@@ -322,15 +334,16 @@ def plan_vendor_packets(
         mark("EC18_REVISED_V2_AMENDMENT_DUP", "adversarial/")
         mark("EC20_PROMPT_INJECTION", "adversarial/")
 
-    # Ensure EC01 & EC15 are covered nicely even if auto-mix skipped
-    if not is_clean_mode:
-        if not coverage["EC01_LOW_CLARITY_RATE_CARD"]:
-            sp0 = assignments[messy_codes[0]]
+    # Mark EC01 & EC15 only when image/rate-card/combo packets are actually assigned (AI or custom mode)
+    if not is_clean_mode and (ai_active or config.packet_mix_mode == "custom"):
+        if not coverage["EC01_LOW_CLARITY_RATE_CARD"] and any(p in IMAGE_BEARING_PACKETS for p in packet_types):
+            sp0 = next(assignments[v.vendor_code] for v, p in zip(vendors, packet_types) if p in IMAGE_BEARING_PACKETS)
             sp0.image_quality = sp0.image_quality or _pick_image_quality(config.image_quality_mode, config.feedback_prompt, rng)  # type: ignore[assignment]
             sp0.edge_cases.append("EC01_LOW_CLARITY_RATE_CARD")
             mark("EC01_LOW_CLARITY_RATE_CARD", sp0.vendor_code)
-        if not coverage["EC15_MULTI_DOC_BUNDLE"] and len(messy_codes) >= 1:
-            mark("EC15_MULTI_DOC_BUNDLE", messy_codes[0])
+        if not coverage["EC15_MULTI_DOC_BUNDLE"] and "combo_everything" in packet_types:
+            sp_combo = next(assignments[v.vendor_code] for v, p in zip(vendors, packet_types) if p == "combo_everything")
+            mark("EC15_MULTI_DOC_BUNDLE", sp_combo.vendor_code)
 
     # Deduplicate edge_cases per vendor
     for sp in assignments.values():

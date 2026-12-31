@@ -33,6 +33,8 @@ from reportlab.lib.pagesizes import A4
 from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
 from reportlab.platypus import HRFlowable, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 
+from decimal import Decimal
+from src.generator.pricing_math import D, format_currency_str, q_display
 from src.models.rfx_benchmark_schemas import CertStatus, VendorRenderPayload
 
 
@@ -183,7 +185,7 @@ def _render_rate_card_page(
         draw.rectangle([(40, y), (w - 40, y + 62)], fill=(255, 248, 220), outline=(210, 180, 95), width=2)
         draw.text(
             (58, y + 10),
-            "RATE RULES: 3-Ply Printed Rs. 42/kg  |  5-Ply Plain Rs. 38/kg  |  Die-Cut Surcharge: +Rs. 3.50/kg",
+            "RATE RULES: 3-Ply Plain Rs. 68/kg  |  5-Ply Plain Rs. 72/kg  |  Printed +Rs. 6/kg  |  Die-Cut +Rs. 8/kg",
             fill=(95, 62, 0),
             font=f_note,
         )
@@ -349,8 +351,16 @@ def _write_messy_xlsx(payload: VendorRenderPayload, out_path: str) -> str:
         ])
         if spec.has_duplicate_rows and idx == 1:
             # Exact duplicate row + rephrased near-duplicate + hidden old draft row
+            draft_price_str = (
+                format_currency_str(
+                    q_display(D(ln["raw_price_numeric"]) * Decimal("1.18")),
+                    ln.get("raw_currency", payload.vendor.default_currency),
+                )
+                if ln.get("raw_price_numeric") is not None
+                else str(ln["raw_price_str"])
+            )
             ws.append([ln["item_code"], ln["description"], ln["annual_qty"], ln["raw_price_str"], unit_label, ln.get("moq", 100), "repeat row"])
-            ws.append([ln["item_code"], f"{ln['description']} [OLD DRAFT]", ln["annual_qty"], "Rs. 999.00", "per_piece", 100, "[HIDDEN_ROW]"])
+            ws.append([ln["item_code"], f"{ln['description']} [OLD DRAFT]", ln["annual_qty"], draft_price_str, unit_label, ln.get("moq", 100), "[HIDDEN_ROW]"])
             ws.row_dimensions[ws.max_row].hidden = True
             ws.append([f"{ln['item_code']}-ALT", ln["description"].replace("Box", "Carton"), ln["annual_qty"], ln["raw_price_str"], unit_label, ln.get("moq", 100), "near duplicate"])
 
@@ -531,7 +541,7 @@ def _write_docx_proposal(payload: VendorRenderPayload, out_path: str, is_addendu
         doc.add_paragraph(
             "Note on annual indexing: Standard kraft boxes quoted at 10% more than last year; "
             "15% discount for plastics category; 5% increase for paper products and 10% increase in packing tape. "
-            "Terse shorthand summary: 42/kg for 5-ply, 38 for 3-ply, freight extra."
+            "Terse shorthand summary: 72/kg for 5-ply, 68 for 3-ply, die-cut +8/kg, freight extra."
         )
     if spec.has_substitute_line:
         doc.add_paragraph(
@@ -565,7 +575,7 @@ def _write_email(
             f"Sir/Madam,\n"
             f"Pls find our best rate below for {payload.rfx_header.title}.. sorry for late reply busy season.\n"
             f"GST extra as applicable. Transport your side / extra at actuals — call me directly if urgent dispatch needed.\n"
-            f"Note: 42/kg for 5ply, 38 for 3ply, die-cut +3.50/kg extra. Attached photo copy also."
+            f"Note: 72/kg for 5ply, 68 for 3ply, die-cut +8/kg extra. Attached photo copy also."
         )
     else:
         intro = (
