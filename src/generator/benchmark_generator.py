@@ -518,6 +518,7 @@ def generate_benchmark_dataset(
     existing_rfx_bytes: Optional[bytes] = None,
     llm_client: Any = None,
     progress_cb: ProgressCB = None,
+    parsed_rfx: Optional[RfxPackage] = None,
 ) -> GeneratedPackageResult:
     """Execute the full 7-stage generation pipeline and write all outputs cleanly."""
     seed = config.seed if config.seed is not None else random.randint(10000, 999999)
@@ -538,8 +539,15 @@ def generate_benchmark_dataset(
 
     # STAGE 1: Build or Parse RFx
     notify("Stage 1/7: Building/parsing RFx & 4-tab standard_template.xlsx...", 1)
-    if config.mode == "quotes_for_existing_rfx" and (config.existing_rfx_raw or existing_rfx_bytes):
-        rfx = parse_existing_rfx(config, raw_bytes=existing_rfx_bytes)
+    if config.mode == "quotes_for_existing_rfx":
+        if parsed_rfx is not None:
+            rfx = parsed_rfx.model_copy(deep=True)
+        elif config.existing_rfx_raw or existing_rfx_bytes:
+            rfx = parse_existing_rfx(config, raw_bytes=existing_rfx_bytes)
+        else:
+            raise ValueError(
+                "Existing RFx mode selected, but no parsed RFx, pasted text, or uploaded file was provided."
+            )
     else:
         rfx = build_new_rfx(config, rng)
 

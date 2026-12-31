@@ -7,6 +7,7 @@ Step 4: Download & Iterate (3 strictly separated ZIP bundles + individual files 
 """
 from __future__ import annotations
 
+import hashlib
 import html
 import json
 import os
@@ -38,6 +39,7 @@ from src.models.rfx_benchmark_schemas import (
     GenerationConfig,
     OrgProfile,
     PacketType,
+    RfxPackage,
 )
 from src.tools.llm_client import UnifiedProcurementLLM
 
@@ -51,6 +53,50 @@ PACKET_LABELS: Dict[str, str] = {
     "word_prose_bundle": "Word Prose + Addendum",
     "combo_everything": "Combo (Email+XLSX+PDF+DOCX+Img)",
 }
+
+
+def _compute_existing_rfx_sig(
+    *,
+    raw_name: Optional[str],
+    raw_bytes: Optional[bytes],
+    raw_text: str,
+    category: str,
+    office_code: str,
+    org_name: str,
+    org_currency: str,
+    credit_days: int,
+) -> str:
+    """Compute a deterministic cache key for existing-RFx parsing on Step 1."""
+    h = hashlib.sha256()
+    for part in (raw_name or "", category, office_code, org_name, org_currency, str(credit_days), raw_text):
+        h.update(part.encode("utf-8", errors="replace"))
+        h.update(b"\x00")
+    if raw_bytes:
+        h.update(raw_bytes)
+    return h.hexdigest()
+
+
+def _clear_existing_rfx_state() -> None:
+    """Clear all durable existing-RFx session keys and rotate the uploader key."""
+    for key in (
+        "cfg_existing_rfx_raw",
+        "cfg_existing_rfx_bytes",
+        "cfg_existing_rfx_name",
+        "cfg_existing_rfx_parsed",
+        "cfg_existing_rfx_sig",
+        "cfg_existing_rfx_text_input",
+    ):
+        st.session_state.pop(key, None)
+    st.session_state.cfg_rfx_upload_nonce = int(st.session_state.get("cfg_rfx_upload_nonce", 0)) + 1
+
+
+def _has_existing_rfx_input() -> bool:
+    """Return True if a parsed RFx, pasted text, or uploaded bytes exist in durable state."""
+    return bool(
+        st.session_state.get("cfg_existing_rfx_parsed") is not None
+        or (st.session_state.get("cfg_existing_rfx_raw") or "").strip()
+        or st.session_state.get("cfg_existing_rfx_bytes")
+    )
 
 
 def _read_bytes(path: Optional[str]) -> Optional[bytes]:
@@ -155,39 +201,77 @@ def render_step1_rfx() -> None:
             )
             _ = feedback
     else:
+        upload_nonce = int(st.session_state.get("cfg_rfx_upload_nonce", 0))
         uploaded = st.file_uploader(
             "Upload Existing RFx (JSON, CSV, XLSX, DOCX, PDF, MD, TXT)",
             type=["json", "csv", "xlsx", "docx", "pdf", "md", "txt"],
-            key="cfg_rfx_upload",
+            key=f"cfg_rfx_upload_{upload_nonce}",
         )
         if uploaded is not None:
             st.session_state.cfg_existing_rfx_bytes = uploaded.getvalue()
             st.session_state.cfg_existing_rfx_name = uploaded.name
+
+        # Durable non-widget key `cfg_existing_rfx_raw` survives navigation across Steps 1–4.
         pasted = st.text_area(
             "Or Paste RFx Table / Markdown / Questions Directly",
-            value=st.session_state.get("cfg_existing_rfx_text", ""),
+            value=st.session_state.get("cfg_existing_rfx_raw", ""),
             height=130,
             placeholder="Item Code | Description | Qty | UOM\nCP-001 | 3-Ply Carton 200x150x100 | 5000 | Piece\n\nQ1: Do you have ISO 9001:2015?",
-            key="cfg_existing_rfx_text",
+            key="cfg_existing_rfx_text_input",
         )
+        st.session_state.cfg_existing_rfx_raw = pasted
+
         raw_bytes = st.session_state.get("cfg_existing_rfx_bytes")
         raw_name = st.session_state.get("cfg_existing_rfx_name")
+        org_name = st.session_state.get("cfg_org_name", DEFAULT_ORG_PROFILE.legal_name)
+        org_currency = st.session_state.get("cfg_org_currency", "INR")
+        credit_days = int(st.session_state.get("cfg_credit_days", 30))
+
         if raw_bytes or pasted.strip():
-            preview_cfg = GenerationConfig(
-                mode="quotes_for_existing_rfx",
+            sig = _compute_existing_rfx_sig(
+                raw_name=raw_name,
+                raw_bytes=raw_bytes,
+                raw_text=pasted,
                 category=category,
-                delivery_office_code=office_code,
-                existing_rfx_raw=pasted,
-                existing_rfx_filename=raw_name,
+                office_code=office_code,
+                org_name=org_name,
+                org_currency=org_currency,
+                credit_days=credit_days,
             )
-            parsed = parse_existing_rfx(preview_cfg, raw_bytes=raw_bytes)
-            st.success(
-                f"Detected **{len(parsed.line_items)} line item(s)** and "
-                f"**{len(parsed.questionnaire)} question(s)**"
-                + (f" from `{raw_name}`" if raw_name else " from pasted text.")
-            )
-            if parsed.parsing_warnings:
-                st.caption("Notes: " + " · ".join(parsed.parsing_warnings))
+            cached_parsed: Optional[RfxPackage] = st.session_state.get("cfg_existing_rfx_parsed")
+            if st.session_state.get("cfg_existing_rfx_sig") != sig or cached_parsed is None:
+                preview_cfg = GenerationConfig(
+                    mode="quotes_for_existing_rfx",
+                    category=category,
+                    delivery_office_code=office_code,
+                    org_profile=OrgProfile(
+                        legal_name=org_name,
+                        base_currency=org_currency,
+                        credit_benchmark_days=credit_days,
+                    ),
+                    existing_rfx_raw=pasted,
+                    existing_rfx_filename=raw_name,
+                )
+                cached_parsed = parse_existing_rfx(preview_cfg, raw_bytes=raw_bytes)
+                st.session_state.cfg_existing_rfx_parsed = cached_parsed
+                st.session_state.cfg_existing_rfx_sig = sig
+
+            s_col, clr_col = st.columns([4.0, 1.0], vertical_alignment="center")
+            with s_col:
+                src_label = f" from `{raw_name}`" if raw_name else " from pasted text."
+                st.success(
+                    f"Detected **{len(cached_parsed.line_items)} line item(s)** and "
+                    f"**{len(cached_parsed.questionnaire)} question(s)**{src_label}"
+                )
+            with clr_col:
+                if st.button("Clear RFx", key="btn_clear_existing_rfx", width="stretch"):
+                    _clear_existing_rfx_state()
+                    st.rerun()
+            if cached_parsed.parsing_warnings:
+                st.caption("Notes: " + " · ".join(cached_parsed.parsing_warnings))
+        else:
+            st.session_state.cfg_existing_rfx_parsed = None
+            st.session_state.cfg_existing_rfx_sig = None
 
     with st.expander("Organization Profile & Seed (Optional)", expanded=False):
         o1, o2, o3, o4 = st.columns([1.8, 0.9, 0.9, 0.9])
@@ -351,7 +435,7 @@ def _build_config_from_state() -> GenerationConfig:
         include_ground_truth=bool(st.session_state.get("cfg_include_gt", True)),
         feedback_prompt=st.session_state.get("cfg_feedback", ""),
         seed=seed_raw if seed_raw > 0 else None,
-        existing_rfx_raw=st.session_state.get("cfg_existing_rfx_text", "") or None,
+        existing_rfx_raw=st.session_state.get("cfg_existing_rfx_raw", "") or None,
         existing_rfx_filename=st.session_state.get("cfg_existing_rfx_name"),
         use_ai_enrichment=bool(st.session_state.get("cfg_use_ai", False)),
     )
@@ -359,6 +443,11 @@ def _build_config_from_state() -> GenerationConfig:
 
 def _run_generation(target_dir: str, llm_client: UnifiedProcurementLLM) -> None:
     cfg = _build_config_from_state()
+    parsed_rfx: Optional[RfxPackage] = (
+        st.session_state.get("cfg_existing_rfx_parsed")
+        if cfg.mode == "quotes_for_existing_rfx"
+        else None
+    )
     with st.status("Generating realistic RFx & heterogeneous vendor packets...", expanded=True) as status:
         def on_progress(label: str, step: int, total: int) -> None:
             status.write(f"• {label}")
@@ -369,6 +458,7 @@ def _run_generation(target_dir: str, llm_client: UnifiedProcurementLLM) -> None:
             existing_rfx_bytes=st.session_state.get("cfg_existing_rfx_bytes"),
             llm_client=llm_client,
             progress_cb=on_progress,
+            parsed_rfx=parsed_rfx,
         )
         status.update(
             label=f"Generated {len(res.vendor_summaries)} vendor packets · Seed {res.seed_used}",
@@ -384,9 +474,18 @@ def _run_generation(target_dir: str, llm_client: UnifiedProcurementLLM) -> None:
 def render_step3_generate_and_inspect(target_dir: str, llm_client: UnifiedProcurementLLM) -> None:
     """Render Step 3: Trigger 7-stage generation and inspect RFx, emails, images, adversarial & GT."""
     cfg = _build_config_from_state()
+    missing_existing_rfx = cfg.mode == "quotes_for_existing_rfx" and not _has_existing_rfx_input()
+    parsed_preview: Optional[RfxPackage] = st.session_state.get("cfg_existing_rfx_parsed")
+
     c_sum, c_btn = st.columns([3.2, 1.5], vertical_alignment="center")
     with c_sum:
-        mode_lbl = "New RFx" if cfg.mode == "new_rfx_and_quotes" else "Existing RFx"
+        if cfg.mode == "quotes_for_existing_rfx":
+            if parsed_preview is not None:
+                mode_lbl = f"Existing RFx ({len(parsed_preview.line_items)} SKUs, {len(parsed_preview.questionnaire)} Qs)"
+            else:
+                mode_lbl = "Existing RFx (missing input)"
+        else:
+            mode_lbl = "New RFx"
         v_src = "Fixed Registry" if cfg.use_fixed_vendors else "Brand-New"
         mix_lbl = "Auto-Mix" if cfg.packet_mix_mode == "random" else f"{len(cfg.selected_packet_types)} Custom Type(s)"
         st.markdown(
@@ -399,8 +498,20 @@ def render_step3_generate_and_inspect(target_dir: str, llm_client: UnifiedProcur
             unsafe_allow_html=True,
         )
     with c_btn:
-        if st.button("Generate Dataset Package", type="primary", width="stretch", key="btn_run_gen"):
+        if st.button(
+            "Generate Dataset Package",
+            type="primary",
+            width="stretch",
+            disabled=missing_existing_rfx,
+            key="btn_run_gen",
+        ):
             _run_generation(target_dir, llm_client)
+
+    if missing_existing_rfx:
+        st.warning(
+            "No existing RFx detected. Go back to **Step 1 · RFx Setup** to upload or paste your RFx "
+            "(or switch to **Generate Brand-New RFx**)."
+        )
 
     res: Optional[GeneratedPackageResult] = st.session_state.get("generated_result")
     if res is None:

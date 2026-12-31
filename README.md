@@ -8,7 +8,7 @@ A realistic B2B procurement RFx and heterogeneous vendor quotation generator bui
 
 1. **Two Dynamic RFx Input Modes**
    - **Generate Brand-New RFx:** Category-based default SKU counts using **natural B2B trade numbers only** (`10, 12 [dozen], 15, 20, 25, 30, 50` — never odd primes like `17` or `23`), delivery office presets (Bangalore HQ, Mysore, Mumbai, Chennai), FY2025-26 historical anchors (3–5 new SKUs with no history, 1–2 with differing `last_quoted` vs `last_awarded`), 10-question compliance questionnaire, and a 4-tab `standard_template.xlsx`.
-   - **Use My Existing RFx (Optional):** Upload or paste JSON, CSV, Markdown table, `.xlsx`, `.docx`, `.pdf`, or plain text. Embedded questions are answered per vendor using **AI** (styled to each vendor's archetype) with deterministic persona fallback when offline.
+   - **Use My Existing RFx (Optional):** Upload or paste JSON, CSV, Markdown table, `.xlsx`, `.docx`, `.pdf`, or plain text with **any SKU count** (fewer, equal, or more than 25 — no 20-line truncation). Parsed RFx state persists across Steps 1–4 via durable non-widget session keys (with a **Clear RFx** button and Step 3 guard against accidental fallback). Embedded questions are answered per vendor using **AI** (styled to each vendor's archetype) with deterministic persona fallback when offline.
 
 2. **Single Fixed Vendor Registry (`10` Hardcoded Suppliers)**
    - Defined in one file: [vendor_registry.py](file:///Users/akshaykumar/code/qgenerator/src/generator/vendor_registry.py) (`DEFAULT_VENDOR_COUNT = 5`).
@@ -56,7 +56,7 @@ source .venv/bin/activate
 ```bash
 .venv/bin/pytest -v
 ```
-Logs are saved to [artifacts/logs/test_run.log](file:///Users/akshaykumar/code/qgenerator/artifacts/logs/test_run.log) (25/25 passing).
+Logs are saved to [artifacts/logs/test_run.log](file:///Users/akshaykumar/code/qgenerator/artifacts/logs/test_run.log) (31/31 passing).
 
 ---
 

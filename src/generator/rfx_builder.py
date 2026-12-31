@@ -533,7 +533,7 @@ def parse_existing_rfx(
 
     if not parsed_rows:
         warnings.append("No structured line items detected; parsed plain text lines or fell back to 5 placeholder items.")
-        fallback_lines = [ln.strip() for ln in raw_text.splitlines() if ln.strip() and "?" not in ln][:20]
+        fallback_lines = [ln.strip() for ln in raw_text.splitlines() if ln.strip() and "?" not in ln]
         if fallback_lines:
             parsed_rows = [{"item_code": f"EXT-{i+1:03d}", "description": ln[:120], "annual_qty": 100, "uom": "Piece"} for i, ln in enumerate(fallback_lines)]
         else:
